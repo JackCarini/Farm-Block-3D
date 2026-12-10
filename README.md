@@ -19,6 +19,9 @@ automaticamente no navegador (`localStorage`, chave `thelastunity_save_v1`).
 - **Base:** Centro de Comando (Nv 1–15), Fazenda, Quartel, Depósito e Mina de Minério.
   Construir e evoluir usa os custos e timers reais do GDD — os timers continuam
   contando com o app aberto (timestamp de término, como no GDD).
+- **Mapa da base:** terreno com grama, estradas de terra e praça; os prédios ficam
+  posicionados no mapa como estruturas e podem ser arrastados (botão 🔀 Mover, com
+  snap e sem sobrepor outro prédio) — a posição salva junto com o progresso.
 - **Tropas:** treine Fuzileiros T1 no Quartel (lote de 10, 60s). T2–T5 desbloqueiam
   com o nível do Centro de Comando (Nv 4, 7, 10 e 13).
 - **Hospital:** 80% das baixas vão para o hospital e voltam a lutar; 20% morrem.

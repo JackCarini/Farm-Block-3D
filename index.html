@@ -15,12 +15,29 @@
   .bar-fill-red { background:#ef4444; }
   .no-scrollbar::-webkit-scrollbar { display:none; }
   .no-scrollbar { scrollbar-width:none; }
-  /* ---- MAPA DA BASE: lotes ---- */
-  .lot { min-height: 118px; }
-  .lot-empty { border: 2px dashed #475569; background: linear-gradient(180deg, rgba(20,83,45,.35), #0f172a); }
+  /* ---- MAPA DA BASE: terreno próprio (dinâmica inspirada no Last War, sem
+         copiar o visual dele: nosso layout, nossas cores e ícones) ---- */
+  .base-terrain { position: relative; aspect-ratio: 4 / 3.1; border-radius: 16px; overflow: hidden; border: 3px solid #7a5a33; box-shadow: inset 0 0 0 2px rgba(0,0,0,.25), 0 6px 18px rgba(0,0,0,.35); background: radial-gradient(circle at 18% 22%, rgba(255,255,255,.06) 0 60px, transparent 61px), radial-gradient(circle at 82% 70%, rgba(0,0,0,.10) 0 70px, transparent 71px), radial-gradient(circle at 60% 85%, rgba(255,255,255,.05) 0 50px, transparent 51px), linear-gradient(160deg, #5d8142 0%, #52763a 45%, #476b33 100%); touch-action: manipulation; }
+  .terrain-road-h { position: absolute; left: 0; right: 0; top: 38%; height: 10%; background: linear-gradient(180deg, #a98a5f, #8a6c44 55%, #a98a5f); box-shadow: inset 0 2px 0 rgba(0,0,0,.18), inset 0 -2px 0 rgba(0,0,0,.18); pointer-events: none; }
+  .terrain-road-v { position: absolute; top: 30%; height: 20%; left: 45%; width: 10%; background: linear-gradient(90deg, #a98a5f, #8a6c44 55%, #a98a5f); box-shadow: inset 2px 0 0 rgba(0,0,0,.18), inset -2px 0 0 rgba(0,0,0,.18); pointer-events: none; }
+  .terrain-plaza { position: absolute; left: 41%; top: 36%; width: 18%; height: 14%; border-radius: 50%; background: radial-gradient(circle, #b59a6b 0%, #96794c 70%); box-shadow: inset 0 0 0 2px rgba(0,0,0,.15); pointer-events: none; }
+  .deco { position: absolute; font-size: 20px; line-height: 1; pointer-events: none; filter: drop-shadow(0 2px 1px rgba(0,0,0,.35)); z-index: 1; }
+  .bld { position: absolute; width: 30%; height: 30%; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; text-align: center; padding: 4px 2px; background: linear-gradient(180deg, #24344d, #101a2c); border: 2px solid #3b4a63; border-top: 4px solid #64748b; box-shadow: 0 4px 10px rgba(0,0,0,.45); cursor: pointer; z-index: 2; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+  .bld-empty { background: rgba(15,23,42,.55); border: 2px dashed #64748b; box-shadow: none; }
+  .bld-under { border-color: #f59e0b; }
+  .bld .bld-icon { font-size: 26px; line-height: 1; }
+  .bld .bld-name { font-size: 11px; font-weight: 800; line-height: 1.15; }
+  .bld .bld-sub { font-size: 9px; color: #94a3b8; line-height: 1.15; }
+  .bld .lvl-badge { position: absolute; top: 3px; right: 4px; font-size: 9px; font-weight: 900; color: #a7f3d0; background: rgba(6,78,59,.7); padding: 1px 4px; border-radius: 9999px; }
+  .bld .drag-handle { position: absolute; top: 3px; left: 4px; font-size: 11px; color: #fbbf24; }
+  .base-terrain.move-on .bld { touch-action: none; cursor: grab; }
+  .base-terrain.move-on .bld.movable { outline: 2px dashed #f59e0b; outline-offset: 2px; }
+  .bld.dragging { transform: scale(1.06); z-index: 30; box-shadow: 0 14px 26px rgba(0,0,0,.55); opacity: .94; cursor: grabbing; }
   .scaffold { height: 8px; border-radius: 9999px; background: repeating-linear-gradient(45deg, #f59e0b 0 8px, #1e293b 8px 16px); }
   .prod-pulse { animation: prodPulse 1.6s ease-in-out infinite; }
   @keyframes prodPulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+  /* ---- MAPA MUNDIAL: terreno com grade e coordenadas ---- */
+  .world-terrain { background: repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 1px, transparent 1px 34px), repeating-linear-gradient(90deg, rgba(255,255,255,.03) 0 1px, transparent 1px 34px), linear-gradient(160deg, #4c6b34 0%, #425e2d 100%); border-radius: 16px; padding: 12px; }
 </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen">
@@ -69,8 +86,12 @@
         <div id="cc-progress" class="hidden mt-2"><div class="bar-wrap"><div id="cc-progress-fill" class="bar-fill bar-fill-amber" style="width:0%"></div></div><div id="cc-progress-text" class="text-[11px] text-amber-300 mt-1"></div></div>
       </div>
 
-      <h2 class="font-black text-sm text-slate-300 mb-2">🗺️ MAPA DA BASE</h2>
-      <div id="base-map" class="grid grid-cols-3 gap-2 mb-3"></div>
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-black text-sm text-slate-300">🗺️ MAPA DA BASE</h2>
+        <button id="btn-move-mode" onclick="toggleMoveMode()" class="bg-slate-800 border border-slate-600 font-bold text-[11px] px-2.5 py-1.5 rounded-lg">🔀 Mover</button>
+      </div>
+      <div id="base-map" class="base-terrain mb-1"></div>
+      <div id="move-hint" class="text-[11px] text-slate-500 mb-3">Toque num prédio para abrir as ações • 🔀 Mover para arrastar os prédios.</div>
 
       <h2 class="font-black text-sm text-slate-300 mb-2">🏗️ PRÉDIOS DA BASE</h2>
       <div id="buildings-grid" class="grid grid-cols-2 gap-2"></div>
@@ -91,9 +112,10 @@
     </section>
 
     <!-- TELA: MAPA MUNDIAL -->
-    <section id="screen-map" class="hidden">
+    <section id="screen-map" class="hidden world-terrain">
       <h2 class="font-black text-sm text-slate-300 mb-1">🗺️ MAPA MUNDIAL</h2>
-      <p class="text-[12px] text-slate-400 mb-3">A base gera só 30% do necessário. Os outros 70% vêm de coletas e saques no mapa. Vitórias roubam 30% dos recursos acima da proteção do Depósito.</p>
+      <p class="text-[12px] text-slate-400 mb-2">A base gera só 30% do necessário. Os outros 70% vêm de coletas e saques no mapa. Vitórias roubam 30% dos recursos acima da proteção do Depósito.</p>
+      <div class="text-[11px] font-bold text-emerald-200 mb-3">📍 Sua base: X: 206 Y: 249 • Grade 1000×1000</div>
       <div id="active-marches" class="mb-3"></div>
       <h3 class="font-bold text-sm text-emerald-300 mb-2">⛏️ Minas de recursos</h3>
       <div id="map-mines" class="flex flex-col gap-2 mb-4"></div>
@@ -263,6 +285,19 @@ const DATA = {
    ===================================================================================== */
 const SAVE_KEY = 'thelastunity_save_v1';
 
+/* Posições dos prédios no mapa da base (% do mapa, canto superior esquerdo;
+   estrutura = 30% x 30%). Definido aqui porque newState()/load() rodam antes
+   da seção do mapa. Saves antigos sem pos usam estes padrões (mapeados do
+   grid 3x2 anterior). */
+const MAP_BLD_W = 30, MAP_BLD_H = 30, MAP_SNAP = 10;
+const DEFAULT_POS = { farm: { x: 0, y: 0 }, cc: { x: 30, y: 0 }, barracks: { x: 70, y: 0 }, depot: { x: 0, y: 60 }, mine: { x: 30, y: 60 }, hospital: { x: 70, y: 60 } };
+function ensurePositions(s) {
+  for (const k of Object.keys(DEFAULT_POS)) {
+    if (!s.buildings[k]) s.buildings[k] = { level: 0, under: false, endsAt: 0 };
+    if (!s.buildings[k].pos) s.buildings[k].pos = { ...DEFAULT_POS[k] };
+  }
+}
+
 function newState() {
   return {
     v: 1,
@@ -270,11 +305,14 @@ function newState() {
     res: { food: DATA.START.food, ore: DATA.START.ore, fuel: DATA.START.fuel },
     /* buildings: building_type / current_level / under_construction / timer_ends_at (GDD) */
     buildings: {
-      cc:       { level: 1, under: false, endsAt: 0 },
-      farm:     { level: 0, under: false, endsAt: 0 },
-      barracks: { level: 0, under: false, endsAt: 0 },
-      depot:    { level: 0, under: false, endsAt: 0 },
-      mine:     { level: 0, under: false, endsAt: 0 }
+      cc:       { level: 1, under: false, endsAt: 0, pos: { ...DEFAULT_POS.cc } },
+      farm:     { level: 0, under: false, endsAt: 0, pos: { ...DEFAULT_POS.farm } },
+      barracks: { level: 0, under: false, endsAt: 0, pos: { ...DEFAULT_POS.barracks } },
+      depot:    { level: 0, under: false, endsAt: 0, pos: { ...DEFAULT_POS.depot } },
+      mine:     { level: 0, under: false, endsAt: 0, pos: { ...DEFAULT_POS.mine } },
+      /* Hospital: capacidade deriva do nível do CC (não evolui separado); a
+         entrada existe só para guardar a posição dele no mapa da base. */
+      hospital: { level: 0, under: false, endsAt: 0, pos: { ...DEFAULT_POS.hospital } }
     },
     troops: { t1: 0, t2: 0, t3: 0, t4: 0, t5: 0 },
     wounded: 0,
@@ -295,6 +333,7 @@ function load() {
     if (!raw) return newState();
     const s = JSON.parse(raw);
     if (!s || s.v !== 1 || !s.buildings || !s.res) return newState();
+    ensurePositions(s); /* migração: saves antigos ganham as posições padrão */
     return s;
   } catch (e) { return newState(); }
 }
@@ -502,83 +541,246 @@ function buildingCard(key) {
 function renderBuildings() { el('buildings-grid').innerHTML = ['farm', 'barracks', 'depot', 'mine'].map(buildingCard).join(''); }
 
 /* ---------------- mapa visual da base (GDD 7.1) ---------------- */
-/* Grid 3x2 com um lote fixo por prédio. Os lotes lêem o MESMO estado/timers de
-   S.buildings — não há um segundo estado. Ordem: CC no centro do topo.
+/* Terreno com grama, estradas de terra, praça e decorações — layout e cores
+   próprios do The Last Unity. A dinâmica (terreno + estruturas posicionadas
+   + arrastar para mover) é inspirada no Last War; o visual NÃO é uma cópia
+   dele: nada dos textos, elementos ou da aparência dele. Mantidos os nomes,
+   recursos e comandantes do nosso GDD.
+   Os prédios são estruturas posicionadas sobre o terreno e podem ser ARRASTADOS
+   (modo Mover, botão 🔀). As posições vivem em S.buildings[key].pos e são salvas
+   junto com o progresso (saves antigos ganham as posições padrão via
+   ensurePositions, no load). Os lotes lêem o MESMO estado/timers de
+   S.buildings — não há um segundo estado.
    Estados: vazio (tracejado, "+") / em obra (andaime + barra + tempo real do
    timer_ends_at) / finalizado (ícone, nome + nível, produção ao vivo).
    A produção da Fazenda/Mina é passiva (entra sozinha por minuto, como já era no
-   MVP) — por isso o lote mostra o chip "PRODUZINDO +X/min" em vez de um botão
-   COLETAR: não existe coleta manual na base para esse recurso. */
+   MVP) — por isso a estrutura mostra o chip "PRODUZINDO +X/min" em vez de um
+   botão COLETAR: não existe coleta manual na base para esse recurso. */
 const BASE_MAP_LOTS = ['farm', 'cc', 'barracks', 'depot', 'mine', 'hospital'];
-function renderBaseMap() { el('base-map').innerHTML = BASE_MAP_LOTS.map(lotHTML).join(''); }
-function lotShell(inner, extraClass, onclick) {
-  return '<button onclick="' + onclick + '" class="lot text-left rounded-2xl p-2.5 flex flex-col justify-between ' + extraClass + '">' + inner + '</button>';
+const BLD_ACCENT = { farm: '#22c55e', cc: '#eab308', barracks: '#ef4444', depot: '#f59e0b', mine: '#38bdf8', hospital: '#f87171' };
+/* Terreno estático: estradas de terra, praça e decorações. */
+const TERRAIN_HTML =
+  '<div class="terrain-road-h"></div><div class="terrain-road-v"></div><div class="terrain-plaza"></div>'
+  + '<div class="deco" style="left:5%;top:90%">🌲</div><div class="deco" style="left:45%;top:92%">🌲</div><div class="deco" style="left:86%;top:90%">🌲</div>'
+  + '<div class="deco" style="left:88%;top:35%">🪨</div><div class="deco" style="left:8%;top:35%">🪨</div>';
+
+function renderBaseMap() {
+  if (dragActive) { pendingBaseRender = true; return; }
+  el('base-map').innerHTML = TERRAIN_HTML + BASE_MAP_LOTS.map(lotHTML).join('');
+  bindBaseMapDrag();
+}
+/* Uma estrutura posicionada no terreno (div absoluta, 30% x 30% do mapa). */
+function bldDiv(key, inner, cls) {
+  const pos = (S.buildings[key] && S.buildings[key].pos) || DEFAULT_POS[key];
+  return '<div class="bld ' + cls + (moveMode ? ' movable' : '') + '" data-key="' + key + '" style="left:' + pos.x + '%;top:' + pos.y + '%;border-top:4px solid ' + BLD_ACCENT[key] + '" role="button" tabindex="0" aria-label="' + key + '">' + inner + '</div>';
 }
 function lotHTML(key) {
   if (key === 'hospital') return hospitalLotHTML();
   if (key === 'cc') return ccLotHTML();
   const def = DATA.BUILDINGS[key], b = S.buildings[key];
+  const handle = moveMode ? '<span class="drag-handle">✥</span>' : '';
   if (b.under) {
     const total = DATA.BUILDINGS[key].levels[b.level].time * 1000;
     const remain = Math.max(0, b.endsAt - Date.now());
     const pct = Math.min(100, (1 - remain / total) * 100);
     const label = b.level === 0 ? 'EM CONSTRUÇÃO' : 'EVOLUINDO P/ NV ' + (b.level + 1);
-    return lotShell(
-      '<div class="flex items-center justify-between"><span class="text-2xl">🏗️</span><span class="text-[9px] font-black text-amber-300 bg-amber-400/10 px-1.5 py-0.5 rounded">OBRA</span></div>'
-      + '<div class="font-bold text-[13px] leading-tight mt-1">' + def.name + '</div>'
-      + '<div class="scaffold mt-1"></div>'
-      + '<div class="bar-wrap mt-1"><div id="map-pb-' + key + '" class="bar-fill bar-fill-amber" style="width:' + pct + '%"></div></div>'
-      + '<div id="map-cd-' + key + '" class="text-[10px] font-bold text-amber-300 mt-1">' + label + ' • ' + fmtTime(remain / 1000) + '</div>',
-      'bg-slate-800 border border-amber-500/60', "openBuildingModal('" + key + "')");
+    return bldDiv(key,
+      handle
+      + '<div class="bld-icon">🏗️</div>'
+      + '<div class="bld-name">' + def.name + '</div>'
+      + '<div class="scaffold" style="width:86%"></div>'
+      + '<div class="bar-wrap" style="width:86%"><div id="map-pb-' + key + '" class="bar-fill bar-fill-amber" style="width:' + pct + '%"></div></div>'
+      + '<div id="map-cd-' + key + '" class="bld-sub" style="color:#fcd34d;font-weight:700">' + label + ' • ' + fmtTime(remain / 1000) + '</div>',
+      'bld-under');
   }
   if (b.level === 0) {
-    return lotShell(
-      '<div class="flex items-center justify-between"><span class="text-2xl opacity-60">' + def.icon + '</span><span class="text-xl font-black text-slate-500">+</span></div>'
-      + '<div class="font-bold text-[13px] leading-tight mt-1 text-slate-300">' + def.name + '</div>'
-      + '<div class="text-[10px] text-slate-500 mt-1">Toque para construir</div>',
-      'lot-empty', "openBuildingModal('" + key + "')");
+    return bldDiv(key,
+      handle
+      + '<div class="bld-icon" style="opacity:.55">' + def.icon + '</div>'
+      + '<div class="bld-name" style="color:#cbd5e1">' + def.name + '</div>'
+      + '<div class="bld-sub">+ Toque para construir</div>',
+      'bld-empty');
   }
   const lvl = def.levels[b.level - 1];
   let effect = def.desc, chip = '';
   if (lvl.prod) {
     effect = '+' + lvl.prod + ' ' + (lvl.prodRes === 'food' ? 'Comida' : 'Minério') + '/min';
-    chip = '<div class="mt-1"><span class="prod-pulse text-[9px] font-black text-emerald-300 bg-emerald-400/10 px-1.5 py-0.5 rounded">' + def.icon + ' PRODUZINDO +' + lvl.prod + '/min</span></div>';
+    chip = '<div><span class="prod-pulse" style="font-size:9px;font-weight:900;color:#6ee7b7;background:rgba(6,95,70,.5);padding:1px 5px;border-radius:9999px">' + def.icon + ' PRODUZINDO +' + lvl.prod + '/min</span></div>';
   }
   if (key === 'depot') effect = 'Protege ' + fmt(depotProtection()) + ' de saques';
   if (key === 'barracks') effect = 'Treina tropas • ' + fmt(totalTroops()) + ' em campo';
-  return lotShell(
-    '<div class="flex items-center justify-between"><span class="text-2xl">' + def.icon + '</span><span class="text-[10px] font-black text-emerald-300">Nv ' + b.level + '</span></div>'
-    + '<div class="font-bold text-[13px] leading-tight mt-1">' + def.name + '</div>'
-    + '<div class="text-[10px] text-slate-400 mt-0.5">' + effect + '</div>' + chip,
-    'bg-slate-900 border border-slate-700', "openBuildingModal('" + key + "')");
+  return bldDiv(key,
+    handle + '<span class="lvl-badge">Nv ' + b.level + '</span>'
+    + '<div class="bld-icon">' + def.icon + '</div>'
+    + '<div class="bld-name">' + def.name + '</div>'
+    + '<div class="bld-sub">' + effect + '</div>' + chip,
+    '');
 }
 function ccLotHTML() {
   const b = S.buildings.cc;
+  const handle = moveMode ? '<span class="drag-handle">✥</span>' : '';
   if (b.under) {
     const total = (DATA.CC[b.level + 1] || { time: 1 }).time * 1000;
     const remain = Math.max(0, b.endsAt - Date.now());
     const pct = Math.min(100, (1 - remain / total) * 100);
-    return lotShell(
-      '<div class="flex items-center justify-between"><span class="text-2xl">🏗️</span><span class="text-[9px] font-black text-amber-300 bg-amber-400/10 px-1.5 py-0.5 rounded">OBRA</span></div>'
-      + '<div class="font-bold text-[13px] leading-tight mt-1">Centro de Comando</div>'
-      + '<div class="scaffold mt-1"></div>'
-      + '<div class="bar-wrap mt-1"><div id="map-pb-cc" class="bar-fill bar-fill-amber" style="width:' + pct + '%"></div></div>'
-      + '<div id="map-cd-cc" class="text-[10px] font-bold text-amber-300 mt-1">EVOLUINDO P/ NV ' + (b.level + 1) + ' • ' + fmtTime(remain / 1000) + '</div>',
-      'bg-slate-800 border border-amber-500/60', "openBuildingModal('cc')");
+    return bldDiv('cc',
+      handle
+      + '<div class="bld-icon">🏗️</div>'
+      + '<div class="bld-name">Centro de Comando</div>'
+      + '<div class="scaffold" style="width:86%"></div>'
+      + '<div class="bar-wrap" style="width:86%"><div id="map-pb-cc" class="bar-fill bar-fill-amber" style="width:' + pct + '%"></div></div>'
+      + '<div id="map-cd-cc" class="bld-sub" style="color:#fcd34d;font-weight:700">EVOLUINDO P/ NV ' + (b.level + 1) + ' • ' + fmtTime(remain / 1000) + '</div>',
+      'bld-under');
   }
-  return lotShell(
-    '<div class="flex items-center justify-between"><span class="text-2xl">🏰</span><span class="text-[10px] font-black text-emerald-300">Nv ' + b.level + '</span></div>'
-    + '<div class="font-bold text-[13px] leading-tight mt-1">Centro de Comando</div>'
-    + '<div class="text-[10px] text-slate-400 mt-0.5">' + commanderById(S.player.commander).name.split(',')[0] + ' • ' + marchSlots() + ' marcha(s) • máx. ' + fmt(marchCap()) + '</div>',
-    'bg-slate-900 border border-amber-500/50', "openBuildingModal('cc')");
+  return bldDiv('cc',
+    handle + '<span class="lvl-badge">Nv ' + b.level + '</span>'
+    + '<div class="bld-icon">🏰</div>'
+    + '<div class="bld-name">Centro de Comando</div>'
+    + '<div class="bld-sub">' + commanderById(S.player.commander).name.split(',')[0] + ' • ' + marchSlots() + ' marcha(s) • máx. ' + fmt(marchCap()) + '</div>',
+    '');
 }
 function hospitalLotHTML() {
   const w = S.wounded;
-  return lotShell(
-    '<div class="flex items-center justify-between"><span class="text-2xl">🏥</span><span class="text-[10px] font-black text-slate-400">Cap. ' + fmt(hospitalCap()) + '</span></div>'
-    + '<div class="font-bold text-[13px] leading-tight mt-1">Hospital</div>'
-    + '<div class="text-[10px] text-slate-400 mt-0.5">Feridos: <b id="map-hosp-wounded" class="' + (w > 0 ? 'text-red-300' : 'text-slate-200') + '">' + fmt(w) + '</b>' + (w > 0 ? ' • curando 1/5s' : ' • nenhum em tratamento') + '</div>',
-    'bg-slate-900 border border-slate-700', 'openHospitalModal()');
+  const handle = moveMode ? '<span class="drag-handle">✥</span>' : '';
+  return bldDiv('hospital',
+    handle
+    + '<div class="bld-icon">🏥</div>'
+    + '<div class="bld-name">Hospital</div>'
+    + '<div class="bld-sub">Cap. ' + fmt(hospitalCap()) + ' • Feridos: <b id="map-hosp-wounded" class="' + (w > 0 ? 'text-red-300' : 'text-slate-200') + '">' + fmt(w) + '</b>' + (w > 0 ? ' • curando 1/5s' : ' • nenhum em tratamento') + '</div>',
+    '');
+}
+
+/* ---------------- arrastar prédios (modo Mover) ---------------- */
+/* Escolha: botão 🔀 Mover em vez de pressionar-e-segurar. Motivos: (1) no
+   celular, o long-press briga com menu de contexto, seleção de texto e a
+   rolagem da página — e é pouco descobrível; (2) o modo é explícito: o jogador
+   vê o botão e sabe que pode mover; (3) fora do modo, o toque continua abrindo
+   o modal de ações, sem ambiguidade. Pointer Events cobrem toque e mouse com
+   o mesmo código. Snap de 10%, sem sair do mapa e sem sobrepor outro prédio
+   (se soltar em cima de outro, volta para a posição anterior). */
+let moveMode = false;
+let dragState = null, dragActive = false, pendingBaseRender = false, suppressClick = false;
+
+function toggleMoveMode() {
+  if (dragActive) return;
+  moveMode = !moveMode;
+  const btn = el('btn-move-mode'), hint = el('move-hint');
+  el('base-map').classList.toggle('move-on', moveMode);
+  if (moveMode) {
+    btn.textContent = '✓ Mover ON';
+    btn.classList.remove('bg-slate-800', 'border-slate-600');
+    btn.classList.add('bg-amber-500', 'text-slate-950', 'border-amber-500');
+    hint.textContent = '✥ Modo mover: arraste os prédios para reposicioná-los. Toque em Mover de novo para sair.';
+    hint.classList.remove('text-slate-500'); hint.classList.add('text-amber-300', 'font-bold');
+  } else {
+    btn.textContent = '🔀 Mover';
+    btn.classList.add('bg-slate-800', 'border-slate-600');
+    btn.classList.remove('bg-amber-500', 'text-slate-950', 'border-amber-500');
+    hint.textContent = 'Toque num prédio para abrir as ações • 🔀 Mover para arrastar os prédios.';
+    hint.classList.add('text-slate-500'); hint.classList.remove('text-amber-300', 'font-bold');
+  }
+  renderBaseMap();
+}
+function openLotModal(key) { if (key === 'hospital') openHospitalModal(); else openBuildingModal(key); }
+function buildingName(key) { return key === 'cc' ? 'Centro de Comando' : key === 'hospital' ? 'Hospital' : DATA.BUILDINGS[key].name; }
+
+/* Lógica pura do movimento (testável sem DOM): snap, limites e colisão. */
+function snap10(v) { return Math.round(v / MAP_SNAP) * MAP_SNAP; }
+function clampPos(x, y) { return { x: Math.min(100 - MAP_BLD_W, Math.max(0, x)), y: Math.min(100 - MAP_BLD_H, Math.max(0, y)) }; }
+function rectsOverlap(a, b) { return Math.abs(a.x - b.x) < MAP_BLD_W && Math.abs(a.y - b.y) < MAP_BLD_H; }
+function posFree(key, x, y) {
+  for (const k of Object.keys(DEFAULT_POS)) {
+    if (k === key) continue;
+    const p = S.buildings[k] && S.buildings[k].pos;
+    if (p && rectsOverlap({ x, y }, p)) return false;
+  }
+  return true;
+}
+/* Tenta mover para (x, y) em %: aplica snap + limites + colisão.
+   Retorna { ok: true, x, y } ou { ok: false } (posição inválida). */
+function tryMoveBuilding(key, x, y) {
+  const c = clampPos(snap10(x), snap10(y));
+  if (!posFree(key, c.x, c.y)) return { ok: false };
+  return { ok: true, x: c.x, y: c.y };
+}
+
+function bindBaseMapDrag() {
+  const map = el('base-map');
+  map.querySelectorAll('.bld').forEach(bldEl => {
+    bldEl.addEventListener('pointerdown', onBldPointerDown);
+    bldEl.addEventListener('click', onBldClick);
+    bldEl.addEventListener('contextmenu', e => e.preventDefault());
+    bldEl.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLotModal(bldEl.dataset.key); }
+    });
+  });
+}
+function onBldClick(e) {
+  if (suppressClick) { suppressClick = false; return; }
+  openLotModal(e.currentTarget.dataset.key);
+}
+function onBldPointerDown(e) {
+  if (!moveMode) return;
+  const key = e.currentTarget.dataset.key;
+  const mapRect = el('base-map').getBoundingClientRect();
+  dragState = {
+    key, pointerId: e.pointerId,
+    startClientX: e.clientX, startClientY: e.clientY,
+    origPos: { ...S.buildings[key].pos },
+    mapW: mapRect.width, mapH: mapRect.height,
+    moved: false, livePos: null, el: e.currentTarget
+  };
+  dragActive = true;
+  e.currentTarget.classList.add('dragging');
+  try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+  e.currentTarget.addEventListener('pointermove', onBldPointerMove);
+  e.currentTarget.addEventListener('pointerup', onBldPointerUp);
+  e.currentTarget.addEventListener('pointercancel', onBldPointerCancel);
+}
+function onBldPointerMove(e) {
+  if (!dragState || e.pointerId !== dragState.pointerId) return;
+  const dxPx = e.clientX - dragState.startClientX, dyPx = e.clientY - dragState.startClientY;
+  if (Math.abs(dxPx) + Math.abs(dyPx) > 10) dragState.moved = true;
+  if (!dragState.moved) return;
+  const c = clampPos(
+    dragState.origPos.x + (dxPx / dragState.mapW) * 100,
+    dragState.origPos.y + (dyPx / dragState.mapH) * 100
+  );
+  dragState.livePos = c;
+  dragState.el.style.left = c.x + '%';
+  dragState.el.style.top = c.y + '%';
+}
+function onBldPointerUp(e) {
+  if (!dragState || e.pointerId !== dragState.pointerId) return;
+  const d = dragState;
+  cleanupDrag();
+  if (!d.moved) return; /* toque simples: o click abre o modal */
+  suppressClick = true;
+  setTimeout(() => { suppressClick = false; }, 400);
+  const res = tryMoveBuilding(d.key, (d.livePos || d.origPos).x, (d.livePos || d.origPos).y);
+  if (res.ok) {
+    S.buildings[d.key].pos = { x: res.x, y: res.y };
+    save();
+    toast('📍 ' + buildingName(d.key) + ' movido!');
+  } else {
+    toast('❌ Não cabe aqui — escolha outro lugar.');
+  }
+  renderBaseMap();
+}
+function onBldPointerCancel(e) {
+  if (!dragState || e.pointerId !== dragState.pointerId) return;
+  cleanupDrag();
+  renderBaseMap();
+}
+function cleanupDrag() {
+  if (!dragState) return;
+  const el2 = dragState.el;
+  el2.classList.remove('dragging');
+  el2.removeEventListener('pointermove', onBldPointerMove);
+  el2.removeEventListener('pointerup', onBldPointerUp);
+  el2.removeEventListener('pointercancel', onBldPointerCancel);
+  dragState = null; dragActive = false;
+  if (pendingBaseRender) { pendingBaseRender = false; renderBaseMap(); }
 }
 /* Tocar num lote abre as mesmas ações do card correspondente. */
 function openBuildingModal(key) {
@@ -717,22 +919,24 @@ function renderMap() {
     ).join('');
   }
   /* minas */
-  el('map-mines').innerHTML = DATA.MAP_MINES.map(mine => {
+  el('map-mines').innerHTML = DATA.MAP_MINES.map((mine, i) => {
     const locked = S.buildings.cc.level < mine.reqCC;
     return '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">'
       + '<div><div class="font-bold text-sm">⛏️ ' + mine.name + ' <span class="text-[10px] text-slate-400">Nv ' + mine.level + '</span></div>'
-      + '<div class="text-[11px] text-slate-400">' + fmt(mine.rate) + ' ' + resName(mine.res) + '/hora • ' + mine.hours + 'h de coleta • Risco: ' + mine.risk + ' • Total: ' + fmt(mine.rate * mine.hours) + '</div></div>'
+      + '<div class="text-[11px] text-slate-400">' + fmt(mine.rate) + ' ' + resName(mine.res) + '/hora • ' + mine.hours + 'h de coleta • Risco: ' + mine.risk + ' • Total: ' + fmt(mine.rate * mine.hours) + '</div>'
+      + '<div class="text-[10px] font-bold text-emerald-300">📍 X: ' + (206 + i * 137) + ' Y: ' + (249 + i * 89) + '</div></div>'
       + (locked
         ? '<span class="text-[11px] font-bold text-slate-500 shrink-0">🔒 CC Nv ' + mine.reqCC + '</span>'
         : '<button onclick="startCollect(\'' + mine.id + '\')" class="bg-emerald-600 hover:bg-emerald-500 font-bold text-xs px-3 py-2 rounded-lg shrink-0">COLETAR</button>')
       + '</div>';
   }).join('');
   /* NPCs */
-  el('map-npcs').innerHTML = DATA.NPCS.map(npc => {
+  el('map-npcs').innerHTML = DATA.NPCS.map((npc, i) => {
     const locked = S.buildings.cc.level < npc.reqCC;
     return '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">'
       + '<div><div class="font-bold text-sm">🏴‍☠️ ' + npc.name + ' <span class="text-[10px] text-slate-400">Nv ' + npc.level + '</span></div>'
-      + '<div class="text-[11px] text-slate-400">' + npc.defenders + ' defensores • Saqueável: ' + costText(npc.stock) + ' (proteção ' + fmt(npc.protection) + ')</div></div>'
+      + '<div class="text-[11px] text-slate-400">' + npc.defenders + ' defensores • Saqueável: ' + costText(npc.stock) + ' (proteção ' + fmt(npc.protection) + ')</div>'
+      + '<div class="text-[10px] font-bold text-emerald-300">📍 X: ' + (420 + i * 53) + ' Y: ' + (139 + i * 171) + '</div></div>'
       + (locked
         ? '<span class="text-[11px] font-bold text-slate-500 shrink-0">🔒 CC Nv ' + npc.reqCC + '</span>'
         : '<button onclick="openAttack(\'' + npc.id + '\')" class="bg-red-600 hover:bg-red-500 font-bold text-xs px-3 py-2 rounded-lg shrink-0">ATACAR</button>')
