@@ -15,6 +15,12 @@
   .bar-fill-red { background:#ef4444; }
   .no-scrollbar::-webkit-scrollbar { display:none; }
   .no-scrollbar { scrollbar-width:none; }
+  /* ---- MAPA DA BASE: lotes ---- */
+  .lot { min-height: 118px; }
+  .lot-empty { border: 2px dashed #475569; background: linear-gradient(180deg, rgba(20,83,45,.35), #0f172a); }
+  .scaffold { height: 8px; border-radius: 9999px; background: repeating-linear-gradient(45deg, #f59e0b 0 8px, #1e293b 8px 16px); }
+  .prod-pulse { animation: prodPulse 1.6s ease-in-out infinite; }
+  @keyframes prodPulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
 </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen">
@@ -62,6 +68,9 @@
         <div id="cc-upgrade-info" class="text-[11px] text-slate-400 mt-1"></div>
         <div id="cc-progress" class="hidden mt-2"><div class="bar-wrap"><div id="cc-progress-fill" class="bar-fill bar-fill-amber" style="width:0%"></div></div><div id="cc-progress-text" class="text-[11px] text-amber-300 mt-1"></div></div>
       </div>
+
+      <h2 class="font-black text-sm text-slate-300 mb-2">🗺️ MAPA DA BASE</h2>
+      <div id="base-map" class="grid grid-cols-3 gap-2 mb-3"></div>
 
       <h2 class="font-black text-sm text-slate-300 mb-2">🏗️ PRÉDIOS DA BASE</h2>
       <div id="buildings-grid" class="grid grid-cols-2 gap-2"></div>
@@ -363,6 +372,7 @@ function processTime() {
     const b = S.buildings[key];
     if (b.under && b.endsAt && now >= b.endsAt) {
       b.level += 1; b.under = false; b.endsAt = 0;
+      dirty = true; /* o tick re-renderiza o mapa e os cards no próximo segundo */
       if (key === 'cc') S.player.base_level = b.level;
       toast('✅ ' + (key === 'cc' ? 'Centro de Comando' : DATA.BUILDINGS[key].name) + ' Nv ' + b.level + ' pronto!');
       if (!S.tutorial.done) advanceTutorialIf('built-' + key);
@@ -372,6 +382,7 @@ function processTime() {
   while (S.trainQueue.length > 0 && now >= S.trainQueue[0].endsAt) {
     const batch = S.trainQueue.shift();
     S.troops[batch.tier] += batch.qty;
+    dirty = true;
     toast('⚔️ +' + batch.qty + ' ' + DATA.TROOPS[batch.tier].name + ' treinados!');
     if (S.trainQueue.length > 0 && !S.trainQueue[0].started) { /* próximo já tem endsAt próprio */ }
     if (!S.tutorial.done) advanceTutorialIf('trained');
@@ -384,6 +395,7 @@ function processTime() {
       S.troops.t1 += m.sent; /* escolta volta para a base */
       toast('⛏️ Coleta concluída: +' + fmt(m.loot.amount) + ' ' + resName(m.loot.res) + '!');
       S.marches.splice(i, 1);
+      dirty = true;
     }
   }
   /* hospital: 1 ferido curado a cada N segundos */
@@ -424,7 +436,7 @@ function toast(msg) {
 let dirty = false;
 
 function renderAll() {
-  renderHUD(); renderCC(); renderBuildings(); renderHospital(); renderObjective();
+  renderHUD(); renderCC(); renderBaseMap(); renderBuildings(); renderHospital(); renderObjective();
   renderMap(); renderCommanders(); renderBag(); renderTutorial();
 }
 function renderHUD() {
@@ -488,6 +500,126 @@ function buildingCard(key) {
     + '<div class="text-[11px] text-slate-400 mb-2">' + effect + '</div>' + action + '</div>';
 }
 function renderBuildings() { el('buildings-grid').innerHTML = ['farm', 'barracks', 'depot', 'mine'].map(buildingCard).join(''); }
+
+/* ---------------- mapa visual da base (GDD 7.1) ---------------- */
+/* Grid 3x2 com um lote fixo por prédio. Os lotes lêem o MESMO estado/timers de
+   S.buildings — não há um segundo estado. Ordem: CC no centro do topo.
+   Estados: vazio (tracejado, "+") / em obra (andaime + barra + tempo real do
+   timer_ends_at) / finalizado (ícone, nome + nível, produção ao vivo).
+   A produção da Fazenda/Mina é passiva (entra sozinha por minuto, como já era no
+   MVP) — por isso o lote mostra o chip "PRODUZINDO +X/min" em vez de um botão
+   COLETAR: não existe coleta manual na base para esse recurso. */
+const BASE_MAP_LOTS = ['farm', 'cc', 'barracks', 'depot', 'mine', 'hospital'];
+function renderBaseMap() { el('base-map').innerHTML = BASE_MAP_LOTS.map(lotHTML).join(''); }
+function lotShell(inner, extraClass, onclick) {
+  return '<button onclick="' + onclick + '" class="lot text-left rounded-2xl p-2.5 flex flex-col justify-between ' + extraClass + '">' + inner + '</button>';
+}
+function lotHTML(key) {
+  if (key === 'hospital') return hospitalLotHTML();
+  if (key === 'cc') return ccLotHTML();
+  const def = DATA.BUILDINGS[key], b = S.buildings[key];
+  if (b.under) {
+    const total = DATA.BUILDINGS[key].levels[b.level].time * 1000;
+    const remain = Math.max(0, b.endsAt - Date.now());
+    const pct = Math.min(100, (1 - remain / total) * 100);
+    const label = b.level === 0 ? 'EM CONSTRUÇÃO' : 'EVOLUINDO P/ NV ' + (b.level + 1);
+    return lotShell(
+      '<div class="flex items-center justify-between"><span class="text-2xl">🏗️</span><span class="text-[9px] font-black text-amber-300 bg-amber-400/10 px-1.5 py-0.5 rounded">OBRA</span></div>'
+      + '<div class="font-bold text-[13px] leading-tight mt-1">' + def.name + '</div>'
+      + '<div class="scaffold mt-1"></div>'
+      + '<div class="bar-wrap mt-1"><div id="map-pb-' + key + '" class="bar-fill bar-fill-amber" style="width:' + pct + '%"></div></div>'
+      + '<div id="map-cd-' + key + '" class="text-[10px] font-bold text-amber-300 mt-1">' + label + ' • ' + fmtTime(remain / 1000) + '</div>',
+      'bg-slate-800 border border-amber-500/60', "openBuildingModal('" + key + "')");
+  }
+  if (b.level === 0) {
+    return lotShell(
+      '<div class="flex items-center justify-between"><span class="text-2xl opacity-60">' + def.icon + '</span><span class="text-xl font-black text-slate-500">+</span></div>'
+      + '<div class="font-bold text-[13px] leading-tight mt-1 text-slate-300">' + def.name + '</div>'
+      + '<div class="text-[10px] text-slate-500 mt-1">Toque para construir</div>',
+      'lot-empty', "openBuildingModal('" + key + "')");
+  }
+  const lvl = def.levels[b.level - 1];
+  let effect = def.desc, chip = '';
+  if (lvl.prod) {
+    effect = '+' + lvl.prod + ' ' + (lvl.prodRes === 'food' ? 'Comida' : 'Minério') + '/min';
+    chip = '<div class="mt-1"><span class="prod-pulse text-[9px] font-black text-emerald-300 bg-emerald-400/10 px-1.5 py-0.5 rounded">' + def.icon + ' PRODUZINDO +' + lvl.prod + '/min</span></div>';
+  }
+  if (key === 'depot') effect = 'Protege ' + fmt(depotProtection()) + ' de saques';
+  if (key === 'barracks') effect = 'Treina tropas • ' + fmt(totalTroops()) + ' em campo';
+  return lotShell(
+    '<div class="flex items-center justify-between"><span class="text-2xl">' + def.icon + '</span><span class="text-[10px] font-black text-emerald-300">Nv ' + b.level + '</span></div>'
+    + '<div class="font-bold text-[13px] leading-tight mt-1">' + def.name + '</div>'
+    + '<div class="text-[10px] text-slate-400 mt-0.5">' + effect + '</div>' + chip,
+    'bg-slate-900 border border-slate-700', "openBuildingModal('" + key + "')");
+}
+function ccLotHTML() {
+  const b = S.buildings.cc;
+  if (b.under) {
+    const total = (DATA.CC[b.level + 1] || { time: 1 }).time * 1000;
+    const remain = Math.max(0, b.endsAt - Date.now());
+    const pct = Math.min(100, (1 - remain / total) * 100);
+    return lotShell(
+      '<div class="flex items-center justify-between"><span class="text-2xl">🏗️</span><span class="text-[9px] font-black text-amber-300 bg-amber-400/10 px-1.5 py-0.5 rounded">OBRA</span></div>'
+      + '<div class="font-bold text-[13px] leading-tight mt-1">Centro de Comando</div>'
+      + '<div class="scaffold mt-1"></div>'
+      + '<div class="bar-wrap mt-1"><div id="map-pb-cc" class="bar-fill bar-fill-amber" style="width:' + pct + '%"></div></div>'
+      + '<div id="map-cd-cc" class="text-[10px] font-bold text-amber-300 mt-1">EVOLUINDO P/ NV ' + (b.level + 1) + ' • ' + fmtTime(remain / 1000) + '</div>',
+      'bg-slate-800 border border-amber-500/60', "openBuildingModal('cc')");
+  }
+  return lotShell(
+    '<div class="flex items-center justify-between"><span class="text-2xl">🏰</span><span class="text-[10px] font-black text-emerald-300">Nv ' + b.level + '</span></div>'
+    + '<div class="font-bold text-[13px] leading-tight mt-1">Centro de Comando</div>'
+    + '<div class="text-[10px] text-slate-400 mt-0.5">' + commanderById(S.player.commander).name.split(',')[0] + ' • ' + marchSlots() + ' marcha(s) • máx. ' + fmt(marchCap()) + '</div>',
+    'bg-slate-900 border border-amber-500/50', "openBuildingModal('cc')");
+}
+function hospitalLotHTML() {
+  const w = S.wounded;
+  return lotShell(
+    '<div class="flex items-center justify-between"><span class="text-2xl">🏥</span><span class="text-[10px] font-black text-slate-400">Cap. ' + fmt(hospitalCap()) + '</span></div>'
+    + '<div class="font-bold text-[13px] leading-tight mt-1">Hospital</div>'
+    + '<div class="text-[10px] text-slate-400 mt-0.5">Feridos: <b id="map-hosp-wounded" class="' + (w > 0 ? 'text-red-300' : 'text-slate-200') + '">' + fmt(w) + '</b>' + (w > 0 ? ' • curando 1/5s' : ' • nenhum em tratamento') + '</div>',
+    'bg-slate-900 border border-slate-700', 'openHospitalModal()');
+}
+/* Tocar num lote abre as mesmas ações do card correspondente. */
+function openBuildingModal(key) {
+  if (key === 'cc') {
+    const b = S.buildings.cc;
+    const next = DATA.CC[b.level + 1];
+    let body = '<div class="text-sm text-slate-300">Comandante: <b>' + commanderById(S.player.commander).name + '</b><br>Marchas: <b>' + marchSlots() + '</b> • Capacidade: <b>' + fmt(marchCap()) + '</b> soldados</div>';
+    if (b.under) body += '<div class="text-[12px] text-amber-300 font-bold mt-2">🏗️ Evoluindo para o Nv ' + (b.level + 1) + ' — pronto em ' + fmtTime((b.endsAt - Date.now()) / 1000) + '</div>';
+    else if (next) body += '<div class="mt-3"><div class="text-[12px] text-slate-400">Próximo Nv ' + (b.level + 1) + ': ' + costText(next) + ' • ' + fmtTime(next.time) + '</div><button onclick="closeModal(); upgradeBuilding(\'cc\')" class="w-full mt-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold py-2.5 rounded-xl text-sm">EVOLUIR CENTRO DE COMANDO</button></div>';
+    else body += '<div class="text-[12px] text-slate-400 mt-2">Nível máximo atingido (Nv 15).</div>';
+    openModal('🏰 Centro de Comando — Nv ' + b.level, body);
+    return;
+  }
+  const def = DATA.BUILDINGS[key], b = S.buildings[key];
+  const maxed = b.level >= def.levels.length;
+  let body = '<div class="text-sm text-slate-300">' + def.desc + '</div>';
+  if (b.level > 0) {
+    const lvl = def.levels[b.level - 1];
+    body += '<div class="text-[12px] text-slate-400 mt-1">Nível atual: <b class="text-slate-200">Nv ' + b.level + '</b>' + (lvl.prod ? ' • +' + lvl.prod + '/min' : '') + (lvl.protection ? ' • protege ' + fmt(lvl.protection) : '') + '</div>';
+  }
+  if (b.under) {
+    body += '<div class="text-[12px] text-amber-300 font-bold mt-2">🏗️ ' + (b.level === 0 ? 'Em construção' : 'Evoluindo para o Nv ' + (b.level + 1)) + ' — pronto em ' + fmtTime((b.endsAt - Date.now()) / 1000) + '</div>';
+  } else if (b.level === 0) {
+    const c = def.levels[0];
+    body += '<div class="mt-3"><div class="text-[12px] text-slate-400">Custo: ' + costText(c) + ' • ' + fmtTime(c.time) + '</div><button onclick="closeModal(); upgradeBuilding(\'' + key + '\')" class="w-full mt-2 bg-emerald-600 hover:bg-emerald-500 font-extrabold py-2.5 rounded-xl text-sm">CONSTRUIR</button></div>';
+  } else if (!maxed) {
+    const c = def.levels[b.level];
+    body += '<div class="mt-3"><div class="text-[12px] text-slate-400">Próximo Nv ' + (b.level + 1) + ': ' + costText(c) + ' • ' + fmtTime(c.time) + '</div><button onclick="closeModal(); upgradeBuilding(\'' + key + '\')" class="w-full mt-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold py-2.5 rounded-xl text-sm">EVOLUIR PARA NV ' + (b.level + 1) + '</button></div>';
+  } else {
+    body += '<div class="text-[12px] text-slate-400 mt-2">Nível máximo (MVP).</div>';
+  }
+  if (key === 'barracks' && b.level > 0 && !b.under) {
+    body += '<button onclick="closeModal(); openBarracks()" class="w-full mt-2 bg-blue-600 hover:bg-blue-500 font-bold py-2.5 rounded-xl text-sm">⚔️ ABRIR QUARTEL</button>';
+  }
+  openModal(def.icon + ' ' + def.name + (b.level > 0 ? ' — Nv ' + b.level : ''), body);
+}
+function openHospitalModal() {
+  openModal('🏥 Hospital',
+    '<div class="text-sm text-slate-300">Capacidade: <b>' + fmt(hospitalCap()) + '</b> feridos<br>Feridos em tratamento: <b class="text-red-300">' + fmt(S.wounded) + '</b><br>Cura: 1 ferido a cada ' + DATA.HOSPITAL.healSecondsPerTroop + ' segundos.</div>'
+    + '<div class="text-[12px] text-slate-400 mt-2">80% das baixas vão para o hospital, 20% morrem. Se a capacidade estourar, o excedente morre.</div>');
+}
 function renderHospital() {
   el('hosp-cap').textContent = fmt(hospitalCap());
   el('hosp-wounded').textContent = fmt(S.wounded);
@@ -809,6 +941,25 @@ function renderDynamic() {
       pb.style.width = Math.min(100, (1 - Math.max(0, b.endsAt - now) / total) * 100) + '%';
     }
   }
+  /* lotes do mapa da base (mesmos timers dos cards) */
+  for (const key of ['farm', 'barracks', 'depot', 'mine']) {
+    const b = S.buildings[key];
+    const cd = el('map-cd-' + key), pb = el('map-pb-' + key);
+    if (b.under && cd) cd.textContent = (b.level === 0 ? 'EM CONSTRUÇÃO • ' : 'EVOLUINDO P/ NV ' + (b.level + 1) + ' • ') + fmtTime((b.endsAt - now) / 1000);
+    if (b.under && pb) {
+      const total = DATA.BUILDINGS[key].levels[b.level].time * 1000;
+      pb.style.width = Math.min(100, (1 - Math.max(0, b.endsAt - now) / total) * 100) + '%';
+    }
+  }
+  const ccB = S.buildings.cc;
+  const mcd = el('map-cd-cc'), mpb = el('map-pb-cc');
+  if (ccB.under && mcd) mcd.textContent = 'EVOLUINDO P/ NV ' + (ccB.level + 1) + ' • ' + fmtTime((ccB.endsAt - now) / 1000);
+  if (ccB.under && mpb) {
+    const total = (DATA.CC[ccB.level + 1] || { time: 1 }).time * 1000;
+    mpb.style.width = Math.min(100, (1 - Math.max(0, ccB.endsAt - now) / total) * 100) + '%';
+  }
+  const hw = el('map-hosp-wounded');
+  if (hw) { hw.textContent = fmt(S.wounded); hw.className = S.wounded > 0 ? 'text-red-300' : 'text-slate-200'; }
   /* fila de treino (modal aberto) */
   S.trainQueue.forEach((q, i) => {
     const t = el('tq-' + i);
