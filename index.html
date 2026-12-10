@@ -1,273 +1,845 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Fazenda Blocky & Sítio 3D</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <style>
-        body { margin: 0; overflow: hidden; user-select: none; -webkit-user-select: none; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #111; color: #fff; touch-action: none; }
-        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 12px; box-sizing: border-box; z-index: 10; }
-        .interactive { pointer-events: auto; }
-        .game-panel { background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(8px); border: 2px solid rgba(59, 130, 246, 0.5); border-radius: 14px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
-        @keyframes floatAnim { 0%, 100% { transform: translateY(0px) scale(1); } 50% { transform: translateY(-10px) scale(1.05); } }
-        .float-card { animation: floatAnim 2s ease-in-out infinite; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>The Last Unity — Estratégia Militar 4X</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { -webkit-tap-highlight-color: transparent; }
+  .tut-glow { animation: tutPulse 1s ease-in-out infinite; outline: 3px solid #facc15 !important; outline-offset: 2px; border-radius: 12px; }
+  @keyframes tutPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(250,204,21,.55); } 50% { box-shadow: 0 0 0 10px rgba(250,204,21,0); } }
+  .bar-wrap { background:#1e293b; border-radius:9999px; overflow:hidden; height:8px; }
+  .bar-fill { height:100%; background:#22c55e; transition:width .5s linear; }
+  .bar-fill-amber { background:#f59e0b; }
+  .bar-fill-red { background:#ef4444; }
+  .no-scrollbar::-webkit-scrollbar { display:none; }
+  .no-scrollbar { scrollbar-width:none; }
+</style>
 </head>
-<body>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+<div class="max-w-[480px] mx-auto min-h-screen flex flex-col bg-slate-950 shadow-2xl">
 
-    <!-- UI LAYER -->
-    <div id="ui-layer">
-        <!-- TOP HUD -->
-        <div class="flex justify-between items-center w-full gap-2">
-            <div class="flex gap-2">
-                <div class="game-panel px-3 py-1.5 flex items-center gap-1.5">
-                    <span class="text-xl">🪙</span>
-                    <div>
-                        <div class="text-[9px] text-slate-400 font-bold">MOEDAS</div>
-                        <div id="hud-coins" class="text-sm font-black text-amber-400">150</div>
-                    </div>
-                </div>
-                <div class="game-panel px-3 py-1.5 flex items-center gap-1.5">
-                    <span class="text-xl">📦</span>
-                    <div>
-                        <div class="text-[9px] text-slate-400 font-bold">PACOTES</div>
-                        <div id="hud-packs" class="text-sm font-black text-blue-400">3</div>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="flex gap-1.5 interactive">
-                <button onclick="openMenu('custom')" class="bg-emerald-600 hover:bg-emerald-500 font-bold px-2.5 py-2 rounded-xl shadow-lg border border-emerald-400 text-[11px]">👤 Avatar</button>
-                <button onclick="openMenu('album')" class="bg-purple-600 hover:bg-purple-500 font-bold px-2.5 py-2 rounded-xl shadow-lg border border-purple-400 text-[11px]">📖 Cards</button>
-                <button onclick="openMenu('missions')" class="bg-amber-600 hover:bg-amber-500 font-bold px-2.5 py-2 rounded-xl shadow-lg border border-amber-400 text-[11px]">⭐ Missões</button>
-            </div>
-        </div>
-
-        <!-- NOTIFICAÇÃO CENTRAL -->
-        <div id="notification-box" class="self-center bg-black/80 border border-amber-500/50 text-amber-300 px-5 py-2 rounded-full text-xs font-semibold opacity-0 transition-opacity duration-300 pointer-events-none text-center">
-            Aviso do Jogo
-        </div>
-
-        <!-- CONTROLES MÓVEIS -->
-        <div class="flex justify-between items-end w-full pb-2">
-            <div id="joystick-zone" class="relative w-28 h-28 bg-white/10 rounded-full border border-white/20 interactive flex items-center justify-center">
-                <div id="joystick-knob" class="absolute w-10 h-10 bg-white/50 rounded-full shadow-md pointer-events-none"></div>
-            </div>
-            <div class="flex gap-2 interactive">
-                <button onclick="triggerJump()" class="w-14 h-14 bg-blue-500 hover:bg-blue-400 border-2 border-blue-300 rounded-full flex items-center justify-center text-lg shadow-xl active:scale-95 transition" title="Pular">⬆️</button>
-            </div>
-        </div>
+  <!-- ============ HUD FIXO ============ -->
+  <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3 pt-2 pb-2">
+    <div class="flex items-center justify-between">
+      <div class="font-black text-lg tracking-tight">🛡️ THE LAST <span class="text-amber-400">UNITY</span></div>
+      <div class="text-xs font-bold text-amber-300">⭐ Poder <span id="hud-power">0</span></div>
     </div>
-
-    <!-- MENUS & MODALS -->
-    <div id="menu-custom" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
-        <div class="game-panel w-full max-w-sm p-5 flex flex-col gap-3 max-h-[90vh] overflow-y-auto">
-            <div class="flex justify-between items-center border-b border-slate-700 pb-2">
-                <h2 class="text-base font-bold text-emerald-400">Customizar Personagem</h2>
-                <button onclick="closeMenus()" class="text-slate-400 hover:text-white text-lg">✕</button>
-            </div>
-            <div class="flex flex-col gap-2.5 text-xs">
-                <label>Cor da Pele: <input type="color" id="opt-skin" value="#fcd34d" onchange="updateAvatar()" class="w-full h-8 rounded cursor-pointer"></label>
-                <label>Cor da Camisa: <input type="color" id="opt-shirt" value="#3b82f6" onchange="updateAvatar()" class="w-full h-8 rounded cursor-pointer"></label>
-                <label>Cor da Calça: <input type="color" id="opt-pants" value="#1e293b" onchange="updateAvatar()" class="w-full h-8 rounded cursor-pointer"></label>
-                <label>Acessório de Cabeça: 
-                    <select id="opt-hat" onchange="updateAvatar()" class="w-full mt-1 p-2 bg-slate-800 border border-slate-700 rounded-lg text-xs">
-                        <option value="none">Nenhum</option>
-                        <option value="cap">Boné</option>
-                        <option value="straw">Chapéu de Palha</option>
-                    </select>
-                </label>
-            </div>
-            <button onclick="closeMenus()" class="mt-2 bg-emerald-600 hover:bg-emerald-500 font-bold py-2.5 rounded-xl text-xs">Salvar e Jogar</button>
-        </div>
+    <div class="grid grid-cols-4 gap-1.5 mt-1.5 text-center">
+      <div class="bg-slate-800 rounded-lg py-1"><div class="text-[10px] text-slate-400 font-bold">🍗 COMIDA</div><div id="hud-food" class="text-sm font-black text-amber-300">0</div></div>
+      <div class="bg-slate-800 rounded-lg py-1"><div class="text-[10px] text-slate-400 font-bold">⛏️ MINÉRIO</div><div id="hud-ore" class="text-sm font-black text-sky-300">0</div></div>
+      <div class="bg-slate-800 rounded-lg py-1"><div class="text-[10px] text-slate-400 font-bold">⛽ COMBUSTÍVEL</div><div id="hud-fuel" class="text-sm font-black text-orange-300">0</div></div>
+      <div class="bg-slate-800 rounded-lg py-1"><div class="text-[10px] text-slate-400 font-bold">🪙 OURO</div><div id="hud-gold" class="text-sm font-black text-yellow-400">0</div></div>
     </div>
-
-    <div id="menu-album" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
-        <div class="game-panel w-full max-w-lg p-5 flex flex-col gap-3 max-h-[90vh] overflow-y-auto">
-            <div class="flex justify-between items-center border-b border-slate-700 pb-2">
-                <h2 class="text-base font-bold text-purple-400">Álbum & Gravação de Voz</h2>
-                <div class="flex gap-2">
-                    <button onclick="openGacha()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold px-2.5 py-1 rounded-lg text-[10px] animate-bounce">📦 Pacotes (<span id="pack-count-lbl">3</span>)</button>
-                    <button onclick="closeMenus()" class="text-slate-400 hover:text-white text-lg">✕</button>
-                </div>
-            </div>
-            <div id="album-stats" class="text-[11px] text-slate-300 bg-slate-900/60 p-2.5 rounded-xl border border-slate-800 flex justify-around">
-                <div>Cards Únicos: <span id="stat-unique" class="font-bold text-amber-400">0/7</span></div>
-                <div>Total Obtidos: <span id="stat-total" class="font-bold text-blue-400">0</span></div>
-                <div>No Sítio: <span id="stat-pets" class="font-bold text-emerald-400">0</span></div>
-            </div>
-            <div id="album-grid" class="flex flex-col gap-2 overflow-y-auto max-h-[50vh] pr-1"></div>
-        </div>
+    <div class="flex items-center justify-between mt-1.5 text-[11px] text-slate-400">
+      <span>⚔️ Tropas: <b id="hud-troops" class="text-slate-200">0</b> &nbsp; 🏥 Feridos: <b id="hud-wounded" class="text-red-300">0</b></span>
+      <button onclick="resetGame()" class="text-slate-500 underline">recomeçar</button>
     </div>
+  </header>
 
-    <div id="menu-gacha" class="fixed inset-0 bg-black/90 backdrop-blur-lg z-50 hidden flex flex-col items-center justify-center p-4">
-        <div class="text-center mb-4">
-            <h2 class="text-xl font-black text-amber-400 mb-1">ABRINDO PACOTE DE CARDS</h2>
-            <p id="gacha-instruction" class="text-xs text-slate-300 animate-pulse">Toque no envelope misterioso para abrir!</p>
+  <!-- ============ BANNER DO TUTORIAL ============ -->
+  <div id="tut-banner" class="hidden bg-amber-400 text-slate-950 px-3 py-2 text-sm font-bold flex items-start gap-2">
+    <span class="text-lg leading-none">🎖️</span>
+    <span id="tut-text" class="flex-1"></span>
+    <button onclick="skipTutorial()" class="text-[11px] underline shrink-0">Pular</button>
+  </div>
+
+  <!-- ============ TELAS ============ -->
+  <main class="flex-1 px-3 pt-3 pb-24">
+
+    <!-- TELA: BASE -->
+    <section id="screen-base">
+      <div class="bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-700 rounded-2xl p-3 mb-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-[11px] text-slate-400 font-bold">CENTRO DE COMANDO</div>
+            <div class="text-xl font-black">Nível <span id="cc-level">1</span> <span class="text-amber-400 text-sm">🏰</span></div>
+            <div class="text-[11px] text-slate-400">Comandante: <b id="cc-commander" class="text-slate-200">Silva (Brasil)</b> • <span id="cc-march">1 marcha</span> • máx. <span id="cc-cap">100</span> soldados</div>
+          </div>
+          <button id="btn-upgrade-cc" onclick="upgradeBuilding('cc')" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs px-3 py-2 rounded-xl">EVOLUIR</button>
         </div>
-        
-        <div id="gacha-reveal-area" class="flex flex-wrap justify-center items-center gap-6 mb-8 min-h-[300px]"></div>
+        <div id="cc-upgrade-info" class="text-[11px] text-slate-400 mt-1"></div>
+        <div id="cc-progress" class="hidden mt-2"><div class="bar-wrap"><div id="cc-progress-fill" class="bar-fill bar-fill-amber" style="width:0%"></div></div><div id="cc-progress-text" class="text-[11px] text-amber-300 mt-1"></div></div>
+      </div>
 
-        <button id="gacha-close-btn" onclick="closeGacha()" class="bg-blue-600 hover:bg-blue-500 font-bold px-6 py-3 rounded-xl text-xs hidden">Continuar Jogando</button>
-    </div>
+      <h2 class="font-black text-sm text-slate-300 mb-2">🏗️ PRÉDIOS DA BASE</h2>
+      <div id="buildings-grid" class="grid grid-cols-2 gap-2"></div>
 
-    <div id="menu-missions" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
-        <div class="game-panel w-full max-w-sm p-5 flex flex-col gap-3">
-            <div class="flex justify-between items-center border-b border-slate-700 pb-2">
-                <h2 class="text-base font-bold text-amber-400">Missões do Sítio</h2>
-                <button onclick="closeMenus()" class="text-slate-400 hover:text-white text-lg">✕</button>
-            </div>
-            <div class="flex flex-col gap-2.5">
-                <div class="bg-slate-900/80 p-2.5 rounded-xl border border-slate-800 flex justify-between items-center">
-                    <div>
-                        <div class="font-bold text-xs text-emerald-400">1. Pomar Apple Run</div>
-                        <div class="text-[10px] text-slate-400">Colete maçãs rapidamente.</div>
-                    </div>
-                    <button onclick="startMission(1)" class="bg-emerald-600 font-bold px-2.5 py-1.5 rounded-lg text-[10px]">Jogar</button>
-                </div>
-                <div class="bg-slate-900/80 p-2.5 rounded-xl border border-slate-800 flex justify-between items-center">
-                    <div>
-                        <div class="font-bold text-xs text-blue-400">2. Celeiro Obby Parkour</div>
-                        <div class="text-[10px] text-slate-400">Suba pelas caixas e fardos.</div>
-                    </div>
-                    <button onclick="startMission(2)" class="bg-blue-600 font-bold px-2.5 py-1.5 rounded-lg text-[10px]">Jogar</button>
-                </div>
-            </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 mt-3">
+        <div class="flex items-center justify-between">
+          <div class="font-bold text-sm">🏥 Hospital</div>
+          <div class="text-[11px] text-slate-400">capacidade <b id="hosp-cap" class="text-slate-200">100</b></div>
         </div>
+        <div class="text-[12px] text-slate-400 mt-1">Feridos em tratamento: <b id="hosp-wounded" class="text-red-300">0</b> — curam 1 a cada 5 segundos. 80% das baixas vão para o hospital, 20% morrem.</div>
+        <div id="hosp-progress" class="hidden mt-2"><div class="bar-wrap"><div id="hosp-fill" class="bar-fill bar-fill-red" style="width:0%"></div></div></div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 mt-3">
+        <div class="font-bold text-sm mb-1">🎯 Objetivo recomendado</div>
+        <div id="objective" class="text-[12px] text-amber-300 font-bold"></div>
+      </div>
+    </section>
+
+    <!-- TELA: MAPA MUNDIAL -->
+    <section id="screen-map" class="hidden">
+      <h2 class="font-black text-sm text-slate-300 mb-1">🗺️ MAPA MUNDIAL</h2>
+      <p class="text-[12px] text-slate-400 mb-3">A base gera só 30% do necessário. Os outros 70% vêm de coletas e saques no mapa. Vitórias roubam 30% dos recursos acima da proteção do Depósito.</p>
+      <div id="active-marches" class="mb-3"></div>
+      <h3 class="font-bold text-sm text-emerald-300 mb-2">⛏️ Minas de recursos</h3>
+      <div id="map-mines" class="flex flex-col gap-2 mb-4"></div>
+      <h3 class="font-bold text-sm text-red-300 mb-2">⚔️ Alvos inimigos (NPC)</h3>
+      <div id="map-npcs" class="flex flex-col gap-2"></div>
+    </section>
+
+    <!-- TELA: COMANDANTES -->
+    <section id="screen-commanders" class="hidden">
+      <h2 class="font-black text-sm text-slate-300 mb-1">🎖️ COMANDANTES</h2>
+      <p class="text-[12px] text-slate-400 mb-3">Cada país tem um comandante com habilidade ativa e passiva. No MVP, Silva (Brasil) já está com você.</p>
+      <div id="commanders-list" class="flex flex-col gap-2"></div>
+    </section>
+
+    <!-- TELA: GUILDA -->
+    <section id="screen-guild" class="hidden">
+      <h2 class="font-black text-sm text-slate-300 mb-1">🤝 GUILDA</h2>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 text-sm text-slate-300">
+        <p class="font-bold text-amber-300 mb-2">Em breve — sistema completo de guildas.</p>
+        <p class="text-[13px] text-slate-400">Pelo GDD: o botão de Ajuda da Guilda abre no <b class="text-slate-200">CC Nível 3</b> e a criação de guildas desbloqueia no <b class="text-slate-200">CC Nível 5</b>. Membros ajudam a acelerar construções e compartilham saques e relatórios de batalha no chat da guilda.</p>
+        <p class="text-[13px] text-slate-400 mt-2">Seu CC atual: <b class="text-slate-200">Nível <span class="guild-cc">1</span></b></p>
+      </div>
+    </section>
+
+    <!-- TELA: MOCHILA -->
+    <section id="screen-bag" class="hidden">
+      <h2 class="font-black text-sm text-slate-300 mb-1">🎒 MOCHILA</h2>
+      <div id="bag-items" class="flex flex-col gap-2"></div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 mt-3 text-[12px] text-slate-400">
+        Ouro premium: <b id="bag-gold" class="text-yellow-400">0</b> — usado para acelerar e comprar itens. No MVP, o ouro vem de recompensas do tutorial e de vitórias.
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ MENU INFERIOR ============ -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur border-t border-slate-800">
+    <div class="max-w-[480px] mx-auto grid grid-cols-5 text-center">
+      <button id="nav-base" onclick="showScreen('base')" class="py-2.5 text-[11px] font-bold text-amber-400">🏰<br>Base</button>
+      <button id="nav-map" onclick="showScreen('map')" class="py-2.5 text-[11px] font-bold text-slate-400">🗺️<br>Mapa</button>
+      <button id="nav-commanders" onclick="showScreen('commanders')" class="py-2.5 text-[11px] font-bold text-slate-400">🎖️<br>Comand.</button>
+      <button id="nav-guild" onclick="showScreen('guild')" class="py-2.5 text-[11px] font-bold text-slate-400">🤝<br>Guilda</button>
+      <button id="nav-bag" onclick="showScreen('bag')" class="py-2.5 text-[11px] font-bold text-slate-400">🎒<br>Mochila</button>
     </div>
+  </nav>
+</div>
 
-    <script>
-        const DATABASE_CARDS = [
-            { id: 'chicken', name: 'Galinha Caipira', rarity: 'Comum', color: '#f59e0b', glowColor: 'rgba(255,255,255,0.8)', bonus: 'Produz ovos/moedas' },
-            { id: 'pig', name: 'Porquinho Rosa', rarity: 'Comum', color: '#ec4899', glowColor: 'rgba(255,255,255,0.8)', bonus: 'Procura trufas' },
-            { id: 'sheep', name: 'Ovelha Fofinha', rarity: 'Raro', color: '#38bdf8', glowColor: 'rgba(250,204,21,0.9)', bonus: 'Fornece lã extra' },
-            { id: 'cow', name: 'Vaca Malhada', rarity: 'Raro', color: '#38bdf8', glowColor: 'rgba(250,204,21,0.9)', bonus: 'Leite nutritivo' },
-            { id: 'horse', name: 'Cavalo Campeão', rarity: 'Ultra Raro', color: '#a855f7', glowColor: 'rgba(239,68,68,0.9)', bonus: 'Velocidade de montaria' },
-            { id: 'bull', name: 'Touro Bravo', rarity: 'Épico', color: '#eab308', glowColor: 'rgba(239,68,68,0.9)', bonus: 'Força no sítio' },
-            { id: 'dragon', name: 'Dragão Dourado Rural', rarity: 'Lendário', color: '#ef4444', glowColor: 'rgba(168,85,247,0.95)', bonus: 'Multiplicador lendário' }
-        ];
+<!-- ============ MODAL GENÉRICO ============ -->
+<div id="modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+  <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-sm p-4 max-h-[85vh] overflow-y-auto no-scrollbar">
+    <div class="flex justify-between items-center mb-2">
+      <h3 id="modal-title" class="font-black text-base"></h3>
+      <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl leading-none">✕</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
 
-        let playerState = {
-            coins: 150,
-            packs: 3,
-            cards: { chicken: 2, pig: 1 },
-            audioRecordings: {},
-            avatar: { skin: '#fcd34d', shirt: '#3b82f6', pants: '#1e293b', hat: 'straw' }
-        };
+<script>
+/* =====================================================================================
+   THE LAST UNITY — MVP WEB
+   -------------------------------------------------------------------------------------
+   DATA — tabelas do GDD, reutilizar no port para Godot.
+   Tudo que é número de balanceamento do jogo vive NESTA seção. A lógica (abaixo) só lê
+   estas tabelas — nada de custo/tempo/taxa fixo espalhado pelo código. Ao migrar para
+   Godot, copie esta seção para um Resource/JSON (ex.: data/gdd_tables.json) e reescreva
+   apenas a camada de UI e o loop de jogo.
+   Fonte: The_Last_Unity_GDD_Completo_15_g3j9.md (GDD v1.0 — MVP).
+   ===================================================================================== */
+const DATA = {
+  /* --- Centro de Comando (GDD seção 2). Linha Nv N = custo/tempo PARA CHEGAR ao Nv N.
+         Nv 1 é o nível inicial (tutorial instantâneo, 5s). --- */
+  CC: [
+    null,
+    { time: 5,     food: 500,    ore: 300,    fuel: 0 },
+    { time: 30,    food: 1200,   ore: 800,    fuel: 0 },
+    { time: 300,   food: 3000,   ore: 2000,   fuel: 0 },
+    { time: 1800,  food: 7500,   ore: 5000,   fuel: 500 },
+    { time: 7200,  food: 18000,  ore: 12000,  fuel: 2000 },
+    { time: 18000, food: 45000,  ore: 30000,  fuel: 6000 },
+    { time: 43200, food: 110000, ore: 75000,  fuel: 15000 },
+    { time: 86400, food: 250000, ore: 180000, fuel: 40000 },
+    { time: 129600, food: 600000, ore: 420000, fuel: 100000 },
+    { time: 172800, food: 1300000, ore: 950000, fuel: 250000 },
+    { time: 259200, food: 2800000, ore: 2000000, fuel: 600000 },
+    { time: 345600, food: 6000000, ore: 4500000, fuel: 1400000 },
+    { time: 432000, food: 13000000, ore: 9500000, fuel: 3200000 },
+    { time: 518400, food: 28000000, ore: 20000000, fuel: 7500000 },
+    { time: 604800, food: 60000000, ore: 45000000, fuel: 18000000 }
+  ],
+  /* --- Prédios da base. O GDD tabela apenas o CC; os demais custos/produções são
+         valores MVP derivados da escala do CC (não constam do GDD). --- */
+  BUILDINGS: {
+    farm:     { name: 'Fazenda',        icon: '🌾', desc: 'Produz Comida', levels: [
+      { time: 5,   food: 200,  ore: 0,    fuel: 0, prod: 12, prodRes: 'food' },
+      { time: 60,  food: 500,  ore: 300,  fuel: 0, prod: 30, prodRes: 'food' },
+      { time: 300, food: 1200, ore: 800,  fuel: 0, prod: 75, prodRes: 'food' } ] },
+    barracks: { name: 'Quartel',        icon: '⚔️', desc: 'Treina tropas', levels: [
+      { time: 5,   food: 300,  ore: 200,  fuel: 0 },
+      { time: 120, food: 800,  ore: 600,  fuel: 0 },
+      { time: 600, food: 2000, ore: 1500, fuel: 0 } ] },
+    depot:    { name: 'Depósito',       icon: '📦', desc: 'Protege recursos de saques', levels: [
+      { time: 5,   food: 200,  ore: 150,  fuel: 0, protection: 1000 },
+      { time: 60,  food: 500,  ore: 400,  fuel: 0, protection: 2500 },
+      { time: 300, food: 1200, ore: 1000, fuel: 0, protection: 6000 } ] },
+    mine:     { name: 'Mina de Minério', icon: '⛏️', desc: 'Produz Minério', levels: [
+      { time: 5,   food: 250,  ore: 200,  fuel: 0, prod: 10, prodRes: 'ore' },
+      { time: 120, food: 700,  ore: 500,  fuel: 0, prod: 25, prodRes: 'ore' },
+      { time: 480, food: 1800, ore: 1300, fuel: 0, prod: 60, prodRes: 'ore' } ] }
+  },
+  /* --- Tropas (GDD seção 3.1). Tempo = por lote de 10 unidades. reqCC = CC mínimo. --- */
+  TROOPS: {
+    t1: { name: 'Fuzileiro',        tier: 1, mult: 1.0,  trainTime: 60,    reqCC: 1,  desc: 'Infantaria básica — Recruta' },
+    t2: { name: 'Granadeiro',       tier: 2, mult: 1.5,  trainTime: 600,   reqCC: 4,  desc: 'Veterano — desbloqueia no CC Nv 4' },
+    t3: { name: 'Atirador de Elite', tier: 3, mult: 2.25, trainTime: 2700, reqCC: 7,  desc: 'Elite — desbloqueia no CC Nv 7' },
+    t4: { name: 'Antitanque',       tier: 4, mult: 3.37, trainTime: 10800, reqCC: 10, desc: 'Especialista — desbloqueia no CC Nv 10' },
+    t5: { name: 'Forças Especiais', tier: 5, mult: 5.06, trainTime: 28800, reqCC: 13, desc: 'Lendário — desbloqueia no CC Nv 13' }
+  },
+  /* --- Hospital (GDD seção 3.2): 80% dos derrotados viram feridos, 20% morrem. --- */
+  HOSPITAL: {
+    woundedPct: 0.80,
+    healSecondsPerTroop: 5,
+    /* capacidade por CC (GDD: Nv1 100, Nv5 2.000, Nv10 15.000, Nv15 80.000) */
+    capacityMilestones: { 1: 100, 5: 2000, 10: 15000, 15: 80000 }
+  },
+  /* --- Economia do mapa mundial (GDD seção 4): regra 70/30 e saque de 30%. --- */
+  ECONOMY: { baseShare: 0.30, lootPct: 0.30 },
+  MAP_MINES: [
+    { id: 'mine1', name: 'Mina de Ferro',   level: 1, rate: 10000, hours: 2, risk: 'Muito Baixo', res: 'ore',   reqCC: 1 },
+    { id: 'mine2', name: 'Mina de Cristal', level: 3, rate: 90000, hours: 4, risk: 'Médio',      res: 'food',  reqCC: 4 },
+    { id: 'mine3', name: 'Mina da Capital', level: 5, rate: 750000, hours: 6, risk: 'Extremo',    res: 'fuel',  reqCC: 7 }
+  ],
+  NPCS: [
+    { id: 'npc1', name: 'Acampamento Bandido', level: 1, defenders: 8, stock: { food: 3000, ore: 2000, fuel: 1500 }, protection: 500,  reqCC: 1 },
+    { id: 'npc2', name: 'Fortaleza Rebelde',   level: 2, defenders: 60, stock: { food: 12000, ore: 9000, fuel: 4000 }, protection: 1500, reqCC: 3 },
+    { id: 'npc3', name: 'Base Mercenária',     level: 3, defenders: 150, stock: { food: 40000, ore: 30000, fuel: 12000 }, protection: 5000, reqCC: 6 }
+  ],
+  /* --- Marchas (GDD seção 5). Capacidade e nº de marchas por CC (marcos do GDD). --- */
+  MARCH: {
+    slotsMilestones: { 1: 1, 6: 2, 11: 3 },
+    capMilestones: { 1: 100, 5: 1650, 10: 8000, 15: 20000 }
+  },
+  /* --- Comandantes iniciais (GDD seção 6). --- */
+  COMMANDERS: [
+    { id: 'silva',  country: 'Brasil',   name: 'Silva, o Guardião',   rarity: 'Épico',    focus: 'Economia',          active: 'Cura 5% da linha de frente na rodada 2',        passive: '+10% velocidade em florestas' },
+    { id: 'miller', country: 'EUA',      name: 'Miller, o Águia',     rarity: 'Lendário', focus: 'Ataque Aéreo',      active: '+15% de dano na artilharia inimiga na rodada 1',  passive: '-10% consumo de combustível aéreo' },
+    { id: 'volkov', country: 'Rússia',   name: 'Volkov, o Urso',      rarity: 'Lendário', focus: 'Defesa de Blindados', active: '+25% de defesa para blindados por 1 rodada',    passive: '+5% capacidade do Hospital' },
+    { id: 'chen',   country: 'China',    name: 'Chen, o de Massa',    rarity: 'Épico',    focus: 'Volume de Tropas',  active: 'Repõe baixas do meio com Fuzileiros T1',         passive: '-15% custo de comida da infantaria' },
+    { id: 'richter',country: 'Alemanha', name: 'Richter, o Engenheiro', rarity: 'Épico',  focus: 'Tecnologia',        active: 'Cura/repara até 3 veículos da linha de frente',   passive: '-5% tempo de obra de fábricas de veículos' },
+    { id: 'sato',   country: 'Japão',    name: 'Sato, o Tecnologista', rarity: 'Lendário', focus: 'Pesquisa rápida',   active: 'Paralisa a retaguarda inimiga por 1 rodada',      passive: '+30% velocidade de varredura do mapa por Drones' }
+  ],
+  /* --- Tutorial (GDD seção 8, simplificado para o MVP). --- */
+  TUTORIAL: [
+    { text: 'Passo 1/4 — Construa a Fazenda Nv 1 para produzir Comida.', target: 'btn-build-farm' },
+    { text: 'Passo 2/4 — Construa o Quartel Nv 1 para treinar tropas.', target: 'btn-build-barracks' },
+    { text: 'Passo 3/4 — Abra o Quartel e treine 10 Fuzileiros (1 min). Use o Acelerador de 5 min para terminar na hora!', target: 'btn-open-barracks' },
+    { text: 'Passo 4/4 — Vá ao Mapa e ataque o Acampamento Bandido Nv 1.', target: 'nav-map' }
+  ],
+  START: { food: 1000, ore: 600, fuel: 0, gold: 50 }
+};
+/* ============================ FIM DA SEÇÃO DATA ================================= */
 
-        let scene, camera, renderer, player, avatarGroup;
-        let leftArmGroup, rightArmGroup, leftLegGroup, rightLegGroup;
-        let doorMesh, gateMesh, bedPosition = new THREE.Vector3();
-        let solidColliders = []; // Lista unificada de colisões (Paredes e Cercas)
-        let walkCycle = 0;
-        let cameraAngle = 0, cameraDistance = 12, cameraHeight = 6;
-        let isMouseDown = false, mousePrevX = 0;
-        let petsInFarm = [];
-        let joyActive = false, joyStartX = 0, joyStartY = 0, joyDeltaX = 0, joyDeltaY = 0;
-        let velocityY = 0, isJumping = false;
+/* =====================================================================================
+   ESTADO — modelado nas tabelas do GDD seção 9 (Supabase/PostgreSQL).
+   players / buildings / troops / marches / commanders. O save local usa a mesma
+   estrutura para a migração futura ao Supabase ser direta (basta trocar o
+   localStorage por chamadas à API; os campos e nomes são os do GDD).
+   ===================================================================================== */
+const SAVE_KEY = 'thelastunity_save_v1';
 
-        function init() {
-            scene = new THREE.Scene();
-            scene.background = new THREE.Color(0x87ceeb);
-            scene.fog = new THREE.FogExp2(0x87ceeb, 0.005);
+function newState() {
+  return {
+    v: 1,
+    player: { id: 'cmd-' + Math.random().toString(36).slice(2, 8), username: 'Comandante', chosen_country: 'Brasil', commander: 'silva', base_level: 1, total_power: 0, gold_premium: DATA.START.gold, created_at: new Date().toISOString() },
+    res: { food: DATA.START.food, ore: DATA.START.ore, fuel: DATA.START.fuel },
+    /* buildings: building_type / current_level / under_construction / timer_ends_at (GDD) */
+    buildings: {
+      cc:       { level: 1, under: false, endsAt: 0 },
+      farm:     { level: 0, under: false, endsAt: 0 },
+      barracks: { level: 0, under: false, endsAt: 0 },
+      depot:    { level: 0, under: false, endsAt: 0 },
+      mine:     { level: 0, under: false, endsAt: 0 }
+    },
+    troops: { t1: 0, t2: 0, t3: 0, t4: 0, t5: 0 },
+    wounded: 0,
+    trainQueue: [], /* [{ tier, qty, endsAt }] — fila sequencial */
+    marches: [],    /* [{ id, march_type, target_id, target_name, sent, departure_time, arrival_time, loot }] */
+    items: { accel5: 0 },
+    tutorial: { step: 0, done: false },
+    stats: { battlesWon: 0, battlesLost: 0, lootedFood: 0, lootedOre: 0, lootedFuel: 0 },
+    lastSeen: Date.now()
+  };
+}
 
-            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-            
-            renderer = new THREE.WebGLRenderer({ antialias: true });
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-            document.body.appendChild(renderer.domElement);
+let S = load();
 
-            const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
-            scene.add(ambientLight);
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return newState();
+    const s = JSON.parse(raw);
+    if (!s || s.v !== 1 || !s.buildings || !s.res) return newState();
+    return s;
+  } catch (e) { return newState(); }
+}
+function save() { try { S.lastSeen = Date.now(); localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+function resetGame() {
+  if (!confirm('Recomeçar do zero? Todo o progresso será apagado.')) return;
+  localStorage.removeItem(SAVE_KEY);
+  S = newState(); save(); renderAll(); showScreen('base');
+}
 
-            const dirLight = new THREE.DirectionalLight(0xfffaed, 0.95);
-            dirLight.position.set(60, 100, 40);
-            dirLight.castShadow = true;
-            dirLight.shadow.mapSize.width = 1024;
-            dirLight.shadow.mapSize.height = 1024;
-            dirLight.shadow.camera.near = 0.5;
-            dirLight.shadow.camera.far = 200;
-            const d = 50;
-            dirLight.shadow.camera.left = -d; dirLight.shadow.camera.right = d;
-            dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
-            scene.add(dirLight);
+/* ---------------- helpers ---------------- */
+function fmt(n) { return Math.floor(n).toLocaleString('pt-BR'); }
+function fmtTime(sec) {
+  sec = Math.max(0, Math.ceil(sec));
+  if (sec < 60) return sec + 's';
+  if (sec < 3600) { const m = Math.floor(sec / 60), s = sec % 60; return s ? m + 'min ' + s + 's' : m + 'min'; }
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  return m ? h + 'h ' + m + 'min' : h + 'h';
+}
+function costText(c) {
+  const parts = [];
+  if (c.food) parts.push('🍗 ' + fmt(c.food));
+  if (c.ore) parts.push('⛏️ ' + fmt(c.ore));
+  if (c.fuel) parts.push('⛽ ' + fmt(c.fuel));
+  return parts.join('  ') || 'Grátis';
+}
+function canAfford(c) { return S.res.food >= (c.food || 0) && S.res.ore >= (c.ore || 0) && S.res.fuel >= (c.fuel || 0); }
+function pay(c) { S.res.food -= (c.food || 0); S.res.ore -= (c.ore || 0); S.res.fuel -= (c.fuel || 0); }
+function el(id) { return document.getElementById(id); }
 
-            const sunGeo = new THREE.SphereGeometry(6, 16, 16);
-            const sunMat = new THREE.MeshBasicMaterial({ color: 0xffea00 });
-            const sun = new THREE.Mesh(sunGeo, sunMat);
-            sun.position.set(80, 120, 60);
-            scene.add(sun);
+/* Interpolação linear entre marcos do GDD (capacidade de marcha e hospital). */
+function milestoneValue(milestones, level) {
+  const keys = Object.keys(milestones).map(Number).sort((a, b) => a - b);
+  if (level <= keys[0]) return milestones[keys[0]];
+  if (level >= keys[keys.length - 1]) return milestones[keys[keys.length - 1]];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (level >= a && level <= b) {
+      const t = (level - a) / (b - a);
+      return Math.floor(milestones[a] + (milestones[b] - milestones[a]) * t);
+    }
+  }
+  return milestones[keys[0]];
+}
+function marchSlots() { return milestoneValue(DATA.MARCH.slotsMilestones, S.buildings.cc.level); }
+function marchCap() { return milestoneValue(DATA.MARCH.capMilestones, S.buildings.cc.level); }
+function hospitalCap() { return milestoneValue(DATA.HOSPITAL.capacityMilestones, S.buildings.cc.level); }
+function depotProtection() {
+  const d = S.buildings.depot;
+  if (d.level === 0) return 0;
+  return DATA.BUILDINGS.depot.levels[d.level - 1].protection;
+}
+function totalTroops() { return Object.values(S.troops).reduce((a, b) => a + b, 0); }
+function calcPower() {
+  let p = S.buildings.cc.level * 500;
+  for (const k of ['farm', 'barracks', 'depot', 'mine']) p += S.buildings[k].level * 100;
+  for (const t of Object.keys(S.troops)) p += S.troops[t] * 10 * DATA.TROOPS[t].mult;
+  return Math.floor(p);
+}
+function productionPerMin() {
+  let food = 0, ore = 0;
+  const f = S.buildings.farm, m = S.buildings.mine;
+  if (f.level > 0) food += DATA.BUILDINGS.farm.levels[f.level - 1].prod;
+  if (m.level > 0) ore += DATA.BUILDINGS.mine.levels[m.level - 1].prod;
+  return { food, ore };
+}
 
-            createFarmEnvironment();
-            createPlayer();
-            setupControls();
-            updateAlbumUI();
-            updateFarmPets();
+/* ---------------- processamento de tempo (timers com timestamp — GDD seção 9) ----- */
+/* Roda 1x/segundo e também na carga: conclui o que venceu enquanto o app estava
+   aberto ou fechado, usando timer_ends_at / arrival_time. */
+function processTime() {
+  const now = Date.now();
+  /* construções */
+  for (const key of Object.keys(S.buildings)) {
+    const b = S.buildings[key];
+    if (b.under && b.endsAt && now >= b.endsAt) {
+      b.level += 1; b.under = false; b.endsAt = 0;
+      if (key === 'cc') S.player.base_level = b.level;
+      toast('✅ ' + (key === 'cc' ? 'Centro de Comando' : DATA.BUILDINGS[key].name) + ' Nv ' + b.level + ' pronto!');
+      if (!S.tutorial.done) advanceTutorialIf('built-' + key);
+    }
+  }
+  /* fila de treino (sequencial) */
+  while (S.trainQueue.length > 0 && now >= S.trainQueue[0].endsAt) {
+    const batch = S.trainQueue.shift();
+    S.troops[batch.tier] += batch.qty;
+    toast('⚔️ +' + batch.qty + ' ' + DATA.TROOPS[batch.tier].name + ' treinados!');
+    if (S.trainQueue.length > 0 && !S.trainQueue[0].started) { /* próximo já tem endsAt próprio */ }
+    if (!S.tutorial.done) advanceTutorialIf('trained');
+  }
+  /* marchas de coleta */
+  for (let i = S.marches.length - 1; i >= 0; i--) {
+    const m = S.marches[i];
+    if (now >= m.arrival_time) {
+      S.res[m.loot.res] += m.loot.amount;
+      S.troops.t1 += m.sent; /* escolta volta para a base */
+      toast('⛏️ Coleta concluída: +' + fmt(m.loot.amount) + ' ' + resName(m.loot.res) + '!');
+      S.marches.splice(i, 1);
+    }
+  }
+  /* hospital: 1 ferido curado a cada N segundos */
+  if (S.wounded > 0) {
+    const healed = Math.min(S.wounded, Math.floor((now - (S._lastHeal || now)) / (DATA.HOSPITAL.healSecondsPerTroop * 1000)));
+    if (healed > 0) { S.wounded -= healed; S.troops.t1 += healed; S._lastHeal = now; }
+    if (!S._lastHeal) S._lastHeal = now;
+  }
+  /* produção por segundo (fração) — usa o tempo real decorrido, então a produção
+     acumula também com o app fechado (timers por timestamp, como pede o GDD) */
+  const prod = productionPerMin();
+  const elapsedSec = (now - (S._lastProd || now)) / 1000;
+  if (elapsedSec > 0 && elapsedSec < 86400 * 7) {
+    S.res.food += (prod.food / 60) * elapsedSec;
+    S.res.ore += (prod.ore / 60) * elapsedSec;
+    S._lastProd = now;
+  }
+}
+function resName(r) { return r === 'food' ? 'Comida' : r === 'ore' ? 'Minério' : 'Combustível'; }
+function resIcon(r) { return r === 'food' ? '🍗' : r === 'ore' ? '⛏️' : '⛽'; }
 
-            window.addEventListener('resize', onWindowResize);
-            animLoop();
-        }
+/* ---------------- toast ---------------- */
+let toastTimer = null;
+function toast(msg) {
+  let t = el('toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'toast';
+    t.className = 'fixed left-1/2 -translate-x-1/2 bottom-20 z-[60] bg-slate-800 border border-slate-600 text-sm font-bold px-4 py-2 rounded-xl shadow-xl max-w-[90vw] text-center';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3500);
+}
 
-        function createFarmEnvironment() {
-            const ground = new THREE.Mesh(new THREE.PlaneGeometry(350, 350), new THREE.MeshStandardMaterial({ color: 0x4caf50, roughness: 0.9 }));
-            ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+/* ---------------- render ---------------- */
+let dirty = false;
 
-            for(let i = 0; i < 8; i++) {
-                let m = new THREE.Mesh(new THREE.ConeGeometry(30 + Math.random()*20, 40 + Math.random()*20, 5), new THREE.MeshStandardMaterial({ color: 0x388e3c, roughness: 0.9 }));
-                let angle = (i / 8) * Math.PI * 2;
-                m.position.set(Math.cos(angle)*160, 15, Math.sin(angle)*160);
-                scene.add(m);
-            }
+function renderAll() {
+  renderHUD(); renderCC(); renderBuildings(); renderHospital(); renderObjective();
+  renderMap(); renderCommanders(); renderBag(); renderTutorial();
+}
+function renderHUD() {
+  el('hud-food').textContent = fmt(S.res.food);
+  el('hud-ore').textContent = fmt(S.res.ore);
+  el('hud-fuel').textContent = fmt(S.res.fuel);
+  el('hud-gold').textContent = fmt(S.player.gold_premium);
+  el('hud-power').textContent = fmt(calcPower());
+  el('hud-troops').textContent = fmt(totalTroops());
+  el('hud-wounded').textContent = fmt(S.wounded);
+  const bagGold = el('bag-gold'); if (bagGold) bagGold.textContent = fmt(S.player.gold_premium);
+}
+function renderCC() {
+  const b = S.buildings.cc;
+  el('cc-level').textContent = b.level;
+  el('cc-commander').textContent = commanderById(S.player.commander).name + ' (' + commanderById(S.player.commander).country + ')';
+  el('cc-march').textContent = marchSlots() + (marchSlots() > 1 ? ' marchas' : ' marcha');
+  el('cc-cap').textContent = fmt(marchCap());
+  const next = DATA.CC[b.level + 1];
+  const info = el('cc-upgrade-info'), prog = el('cc-progress'), btn = el('btn-upgrade-cc');
+  if (b.under) {
+    info.textContent = 'Em construção para o Nv ' + (b.level + 1) + '…';
+    prog.classList.remove('hidden');
+    btn.disabled = true; btn.classList.add('opacity-40');
+  } else if (!next) {
+    info.textContent = 'Nível máximo atingido (Nv 15 — ápice do MVP).';
+    btn.disabled = true; btn.classList.add('opacity-40');
+  } else {
+    info.textContent = 'Próximo Nv ' + (b.level + 1) + ': ' + costText(next) + ' • ' + fmtTime(next.time);
+    prog.classList.add('hidden');
+    btn.disabled = false; btn.classList.remove('opacity-40');
+  }
+  document.querySelectorAll('.guild-cc').forEach(e => { e.textContent = b.level; });
+}
+function buildingCard(key) {
+  const def = DATA.BUILDINGS[key], b = S.buildings[key];
+  const maxed = b.level >= def.levels.length;
+  let action = '';
+  if (b.under) {
+    action = '<div class="text-[11px] font-bold text-amber-300">⏳ Em construção… <span id="cd-' + key + '"></span></div>'
+      + '<div class="bar-wrap mt-1"><div class="bar-fill bar-fill-amber" id="pb-' + key + '" style="width:0%"></div></div>';
+  } else if (b.level === 0) {
+    const c = def.levels[0];
+    action = '<button id="btn-build-' + key + '" onclick="upgradeBuilding(\'' + key + '\')" class="w-full bg-emerald-600 hover:bg-emerald-500 font-bold text-xs py-2 rounded-lg">CONSTRUIR • ' + costText(c) + ' • ' + fmtTime(c.time) + '</button>';
+  } else if (maxed) {
+    action = '<div class="text-[11px] font-bold text-slate-400">Nível máximo (MVP)</div>';
+  } else {
+    const c = def.levels[b.level];
+    action = '<button id="btn-upgrade-' + key + '" onclick="upgradeBuilding(\'' + key + '\')" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs py-2 rounded-lg">EVOLUIR • ' + costText(c) + ' • ' + fmtTime(c.time) + '</button>';
+  }
+  let effect = def.desc;
+  if (b.level > 0 && def.levels[b.level - 1].prod) effect += ' • +' + def.levels[b.level - 1].prod + '/min';
+  if (key === 'depot' && b.level > 0) effect += ' • protege ' + fmt(depotProtection());
+  if (key === 'barracks' && b.level > 0) {
+    action += '<button id="btn-open-barracks" onclick="openBarracks()" class="w-full mt-1.5 bg-blue-600 hover:bg-blue-500 font-bold text-xs py-2 rounded-lg">⚔️ ABRIR QUARTEL</button>';
+  }
+  return '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3">'
+    + '<div class="flex items-center justify-between"><span class="text-2xl">' + def.icon + '</span>'
+    + '<span class="text-[11px] font-black ' + (b.level > 0 ? 'text-emerald-300' : 'text-slate-500') + '">' + (b.level > 0 ? 'Nv ' + b.level : 'Não construído') + '</span></div>'
+    + '<div class="font-bold text-sm mt-1">' + def.name + '</div>'
+    + '<div class="text-[11px] text-slate-400 mb-2">' + effect + '</div>' + action + '</div>';
+}
+function renderBuildings() { el('buildings-grid').innerHTML = ['farm', 'barracks', 'depot', 'mine'].map(buildingCard).join(''); }
+function renderHospital() {
+  el('hosp-cap').textContent = fmt(hospitalCap());
+  el('hosp-wounded').textContent = fmt(S.wounded);
+  const wrap = el('hosp-progress');
+  if (S.wounded > 0) {
+    wrap.classList.remove('hidden');
+    el('hosp-fill').style.width = Math.min(100, (S.wounded / hospitalCap()) * 100) + '%';
+  } else wrap.classList.add('hidden');
+}
+function renderObjective() {
+  let txt;
+  if (!S.tutorial.done) txt = '🎖️ Tutorial: ' + DATA.TUTORIAL[S.tutorial.step].text;
+  else if (S.buildings.cc.level < 2) txt = 'Evolua o Centro de Comando para o Nv 2.';
+  else if (totalTroops() < 50) txt = 'Treine mais tropas no Quartel e ataque NPCs no Mapa.';
+  else if (S.buildings.cc.level < 4) txt = 'Evolua o CC para o Nv 4 e desbloqueie tropas T2.';
+  else txt = 'Expanda no mapa: colete minas e suba o CC rumo ao Nv 15.';
+  el('objective').textContent = txt;
+}
 
-            const river = new THREE.Mesh(new THREE.PlaneGeometry(16, 200), new THREE.MeshStandardMaterial({ color: 0x29b6f6, roughness: 0.1, transparent: true, opacity: 0.8 }));
-            river.rotation.x = -Math.PI / 2; river.position.set(20, 0.02, 0); scene.add(river);
+/* ---------------- ações de prédios ---------------- */
+function upgradeBuilding(key) {
+  const b = S.buildings[key];
+  if (b.under) { toast('Já em construção.'); return; }
+  let cost, total;
+  if (key === 'cc') {
+    if (b.level >= 15) { toast('Centro de Comando no nível máximo.'); return; }
+    cost = DATA.CC[b.level + 1]; total = cost.time;
+  } else {
+    const def = DATA.BUILDINGS[key];
+    if (b.level >= def.levels.length) { toast('Nível máximo (MVP).'); return; }
+    cost = def.levels[b.level]; total = cost.time;
+  }
+  if (!canAfford(cost)) { toast('❌ Recursos insuficientes: ' + costText(cost)); return; }
+  pay(cost);
+  b.under = true; b.endsAt = Date.now() + total * 1000;
+  dirty = true; save(); renderAll();
+  toast('🏗️ Construção iniciada: ' + fmtTime(total));
+  if (!S.tutorial.done) { /* o avanço do tutorial acontece na conclusão */ }
+}
 
-            const bridge = new THREE.Mesh(new THREE.BoxGeometry(18, 0.6, 10), new THREE.MeshStandardMaterial({ color: 0x5d4037 }));
-            bridge.position.set(20, 0.3, -10); bridge.receiveShadow = true; scene.add(bridge);
+/* ---------------- quartel / treino ---------------- */
+function openBarracks() {
+  if (S.buildings.barracks.level === 0) { toast('Construa o Quartel primeiro.'); return; }
+  let rows = '';
+  for (const tier of ['t1', 't2', 't3', 't4', 't5']) {
+    const t = DATA.TROOPS[tier];
+    const locked = S.buildings.cc.level < t.reqCC;
+    const cost = TRAIN_COST[tier];
+    rows += '<div class="bg-slate-800 rounded-xl p-3 mb-2 flex items-center justify-between gap-2">'
+      + '<div><div class="font-bold text-sm">⚔️ ' + t.name + ' <span class="text-[10px] text-slate-400">T' + t.tier + ' • x' + t.mult + '</span></div>'
+      + '<div class="text-[11px] text-slate-400">' + t.desc + ' • Lote de 10 • ' + fmtTime(t.trainTime) + ' • ' + costText(cost) + '</div>'
+      + '<div class="text-[11px] text-emerald-300 font-bold">Em campo: ' + fmt(S.troops[tier]) + '</div></div>'
+      + (locked
+        ? '<span class="text-[11px] font-bold text-slate-500 shrink-0">🔒 CC Nv ' + t.reqCC + '</span>'
+        : '<button onclick="trainTroop(\'' + tier + '\')" class="bg-emerald-600 hover:bg-emerald-500 font-bold text-xs px-3 py-2 rounded-lg shrink-0">TREINAR 10</button>')
+      + '</div>';
+  }
+  let queue = '<div class="text-[12px] text-slate-400 mb-2">Fila de treino: ' + (S.trainQueue.length === 0 ? 'vazia' : '') + '</div>';
+  S.trainQueue.forEach((q, i) => {
+    queue += '<div class="bg-slate-800 rounded-lg px-3 py-2 mb-1 text-xs flex justify-between"><span>' + (i + 1) + '. ' + q.qty + 'x ' + DATA.TROOPS[q.tier].name + '</span><b class="text-amber-300" id="tq-' + i + '"></b></div>';
+  });
+  queue += '<div class="text-[11px] text-slate-500 mt-2">Acelerador de 5 min: <b class="text-slate-300">' + S.items.accel5 + '</b> — use na Mochila para adiantar a construção ou o treino atual.</div>';
+  openModal('⚔️ Quartel — Treinamento', rows + queue);
+}
+const TRAIN_COST = {
+  t1: { food: 100 },
+  t2: { food: 300, ore: 150 },
+  t3: { food: 800, ore: 400 },
+  t4: { food: 2000, ore: 1000, fuel: 100 },
+  t5: { food: 5000, ore: 2500, fuel: 300 }
+};
+function trainTroop(tier) {
+  const t = DATA.TROOPS[tier];
+  if (S.buildings.cc.level < t.reqCC) { toast('🔒 Precisa do CC Nv ' + t.reqCC + '.'); return; }
+  if (S.trainQueue.length >= 5) { toast('Fila cheia (máx. 5 lotes).'); return; }
+  const cost = TRAIN_COST[tier];
+  if (!canAfford(cost)) { toast('❌ Recursos insuficientes: ' + costText(cost)); return; }
+  pay(cost);
+  const lastEnd = S.trainQueue.length ? S.trainQueue[S.trainQueue.length - 1].endsAt : Date.now();
+  S.trainQueue.push({ tier, qty: 10, endsAt: Math.max(Date.now(), lastEnd) + t.trainTime * 1000 });
+  dirty = true; save(); openBarracks(); renderHUD();
+  toast('⚔️ Treino iniciado: 10x ' + t.name);
+}
+function commanderById(id) { return DATA.COMMANDERS.find(c => c.id === id) || DATA.COMMANDERS[0]; }
 
-            const pathCenter = new THREE.Mesh(new THREE.PlaneGeometry(10, 80), new THREE.MeshStandardMaterial({ color: 0xa1887f, roughness: 0.95 }));
-            pathCenter.rotation.x = -Math.PI / 2; pathCenter.position.set(-10, 0.03, -10); scene.add(pathCenter);
+/* ---------------- mapa mundial ---------------- */
+function renderMap() {
+  /* marchas ativas */
+  const am = el('active-marches');
+  if (S.marches.length === 0) {
+    am.innerHTML = '<div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-[12px] text-slate-400">Nenhuma marcha ativa. Marchas: <b class="text-slate-200">' + S.marches.length + '/' + marchSlots() + '</b> em uso.</div>';
+  } else {
+    am.innerHTML = '<div class="font-bold text-xs text-slate-300 mb-1">🚩 Marchas ativas (' + S.marches.length + '/' + marchSlots() + ')</div>' + S.marches.map(m =>
+      '<div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 mb-1 text-xs flex justify-between"><span>⛏️ ' + m.target_name + ' • ' + m.sent + ' soldados</span><b class="text-amber-300" id="mc-' + m.id + '"></b></div>'
+    ).join('');
+  }
+  /* minas */
+  el('map-mines').innerHTML = DATA.MAP_MINES.map(mine => {
+    const locked = S.buildings.cc.level < mine.reqCC;
+    return '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">'
+      + '<div><div class="font-bold text-sm">⛏️ ' + mine.name + ' <span class="text-[10px] text-slate-400">Nv ' + mine.level + '</span></div>'
+      + '<div class="text-[11px] text-slate-400">' + fmt(mine.rate) + ' ' + resName(mine.res) + '/hora • ' + mine.hours + 'h de coleta • Risco: ' + mine.risk + ' • Total: ' + fmt(mine.rate * mine.hours) + '</div></div>'
+      + (locked
+        ? '<span class="text-[11px] font-bold text-slate-500 shrink-0">🔒 CC Nv ' + mine.reqCC + '</span>'
+        : '<button onclick="startCollect(\'' + mine.id + '\')" class="bg-emerald-600 hover:bg-emerald-500 font-bold text-xs px-3 py-2 rounded-lg shrink-0">COLETAR</button>')
+      + '</div>';
+  }).join('');
+  /* NPCs */
+  el('map-npcs').innerHTML = DATA.NPCS.map(npc => {
+    const locked = S.buildings.cc.level < npc.reqCC;
+    return '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">'
+      + '<div><div class="font-bold text-sm">🏴‍☠️ ' + npc.name + ' <span class="text-[10px] text-slate-400">Nv ' + npc.level + '</span></div>'
+      + '<div class="text-[11px] text-slate-400">' + npc.defenders + ' defensores • Saqueável: ' + costText(npc.stock) + ' (proteção ' + fmt(npc.protection) + ')</div></div>'
+      + (locked
+        ? '<span class="text-[11px] font-bold text-slate-500 shrink-0">🔒 CC Nv ' + npc.reqCC + '</span>'
+        : '<button onclick="openAttack(\'' + npc.id + '\')" class="bg-red-600 hover:bg-red-500 font-bold text-xs px-3 py-2 rounded-lg shrink-0">ATACAR</button>')
+      + '</div>';
+  }).join('');
+}
+function startCollect(mineId) {
+  const mine = DATA.MAP_MINES.find(m => m.id === mineId);
+  if (S.marches.length >= marchSlots()) { toast('❌ Sem marcha livre (máx. ' + marchSlots() + ' no CC Nv ' + S.buildings.cc.level + ').'); return; }
+  if (S.troops.t1 < 10) { toast('❌ Precisa de pelo menos 10 Fuzileiros como escolta.'); return; }
+  S.troops.t1 -= 10;
+  S.marches.push({
+    id: 'm' + Date.now(), march_type: 'coleta', target_id: mine.id, target_name: mine.name,
+    sent: 10, departure_time: Date.now(), arrival_time: Date.now() + mine.hours * 3600 * 1000,
+    loot: { res: mine.res, amount: mine.rate * mine.hours }
+  });
+  dirty = true; save(); renderAll();
+  toast('🚩 Marcha enviada! Volta em ' + mine.hours + 'h com ' + fmt(mine.rate * mine.hours) + ' ' + resName(mine.res) + '.');
+}
 
-            // CASA MOBILIADA E COM COLISÃO NAS PAREDES
-            const hX = -25, hZ = -25;
-            const wallMat = new THREE.MeshStandardMaterial({ color: 0xffecb3, roughness: 0.6 });
-            const roofMat = new THREE.MeshStandardMaterial({ color: 0xc62828, roughness: 0.4 });
-            const woodMat = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.8 });
+/* ---------------- batalha ---------------- */
+function openAttack(npcId) {
+  const npc = DATA.NPCS.find(n => n.id === npcId);
+  const maxSend = Math.min(marchCap(), S.troops.t1);
+  if (S.marches.length >= marchSlots()) { toast('❌ Sem marcha livre (máx. ' + marchSlots() + ').'); return; }
+  if (maxSend < 1) { toast('❌ Você não tem Fuzileiros. Treine no Quartel primeiro.'); return; }
+  const defPower = npc.defenders * 10;
+  openModal('⚔️ Atacar: ' + npc.name,
+    '<div class="text-sm text-slate-300 mb-2">Defensores: <b>' + npc.defenders + '</b> • Poder de defesa: <b class="text-red-300">' + fmt(defPower) + '</b><br>'
+    + 'Saque em caso de vitória: <b class="text-emerald-300">' + lootPreview(npc) + '</b> (30% acima da proteção de ' + fmt(npc.protection) + ')</div>'
+    + '<label class="text-xs font-bold text-slate-400">Enviar Fuzileiros (máx. ' + fmt(maxSend) + '):</label>'
+    + '<input id="atk-count" type="number" min="1" max="' + maxSend + '" value="' + Math.min(10, maxSend) + '" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 mt-1 text-lg font-black">'
+    + '<div class="text-[11px] text-slate-400 mt-1">Seu poder: <b id="atk-power-preview"></b></div>'
+    + '<button onclick="resolveBattle(\'' + npc.id + '\')" class="w-full mt-3 bg-red-600 hover:bg-red-500 font-extrabold py-2.5 rounded-xl">⚔️ ATACAR</button>'
+    + '<div class="text-[11px] text-slate-500 mt-2">Derrota também tem custo: 60% das tropas enviadas são perdidas (80% vão ao Hospital, 20% morrem).</div>');
+  const input = el('atk-count');
+  const updatePreview = () => { const v = Math.max(1, Math.min(maxSend, parseInt(input.value) || 1)); el('atk-power-preview').textContent = fmt(v * 10) + (v * 10 >= defPower ? ' — ✅ superior' : ' — ⚠️ inferior'); };
+  input.addEventListener('input', updatePreview); updatePreview();
+}
+function lootPreview(npc) {
+  const parts = [];
+  for (const r of ['food', 'ore', 'fuel']) {
+    const v = Math.floor(Math.max(0, npc.stock[r] - npc.protection) * DATA.ECONOMY.lootPct);
+    if (v > 0) parts.push(resIcon(r) + ' ' + fmt(v));
+  }
+  return parts.join('  ') || 'nada acima da proteção';
+}
+function resolveBattle(npcId) {
+  const npc = DATA.NPCS.find(n => n.id === npcId);
+  const maxSend = Math.min(marchCap(), S.troops.t1);
+  let sent = parseInt((el('atk-count') || {}).value || '10', 10);
+  sent = Math.max(1, Math.min(maxSend, sent || 1));
+  const atkPower = sent * 10 * (0.9 + Math.random() * 0.2);
+  const defPower = npc.defenders * 10 * (0.9 + Math.random() * 0.2);
+  const victory = atkPower >= defPower;
+  let playerLoss, defLoss;
+  if (victory) { playerLoss = Math.max(sent > 0 ? 1 : 0, Math.ceil(sent * 0.10)); defLoss = npc.defenders; }
+  else { playerLoss = Math.ceil(sent * 0.60); defLoss = Math.floor(npc.defenders * 0.30); }
+  const freeHosp = Math.max(0, hospitalCap() - S.wounded);
+  const wounded = Math.min(Math.floor(playerLoss * DATA.HOSPITAL.woundedPct), freeHosp);
+  const dead = playerLoss - wounded;
+  S.troops.t1 -= sent;
+  S.troops.t1 += (sent - playerLoss);
+  S.wounded += wounded;
+  let loot = { food: 0, ore: 0, fuel: 0 };
+  if (victory) {
+    for (const r of ['food', 'ore', 'fuel']) {
+      loot[r] = Math.floor(Math.max(0, npc.stock[r] - npc.protection) * DATA.ECONOMY.lootPct);
+      S.res[r] += loot[r];
+      S.stats['looted' + r.charAt(0).toUpperCase() + r.slice(1)] += loot[r];
+    }
+    S.stats.battlesWon += 1;
+  } else S.stats.battlesLost += 1;
+  dirty = true; save();
+  const rounds = [1, 2, 3].map(r =>
+    '<div class="flex justify-between text-xs py-1 border-b border-slate-800"><span>Rodada ' + r + '</span><span class="text-slate-400">você -' + Math.floor(playerLoss / 3) + ' • inimigo -' + Math.floor(defLoss / 3) + '</span></div>'
+  ).join('');
+  openModal(victory ? '🏆 VITÓRIA!' : '💥 DERROTA',
+    '<div class="text-center mb-3"><div class="text-4xl">' + (victory ? '🏆' : '💥') + '</div>'
+    + '<div class="text-[13px] text-slate-300 mt-1">' + npc.name + ' Nv ' + npc.level + ' — Poder ' + fmt(atkPower) + ' vs ' + fmt(defPower) + '</div></div>'
+    + rounds
+    + '<div class="mt-3 text-sm flex flex-col gap-1">'
+    + '<div>⚔️ Baixas suas: <b class="text-red-300">' + playerLoss + '</b> (' + wounded + ' feridos → hospital, ' + dead + ' mortos)</div>'
+    + '<div>🏴‍☠️ Baixas inimigas: <b>' + defLoss + '</b></div>'
+    + (victory ? '<div>💰 Saque: <b class="text-emerald-300">' + costText(loot) + '</b></div>' : '<div class="text-slate-400">Sem saque — tente com mais tropas.</div>')
+    + '</div>'
+    + '<button onclick="closeModal(); showScreen(\'base\')" class="w-full mt-4 bg-blue-600 hover:bg-blue-500 font-bold py-2.5 rounded-xl">Ir para a Base</button>');
+  renderAll();
+  if (victory && npc.id === 'npc1' && !S.tutorial.done && S.tutorial.step === 3) {
+    S.player.gold_premium += 100;
+    S.tutorial.done = true;
+    save();
+    setTimeout(() => {
+      openModal('🎖️ Tutorial concluído!',
+        '<p class="text-sm text-slate-300">Você construiu a base, treinou tropas e venceu sua primeira batalha!</p>'
+        + '<p class="text-sm text-slate-300 mt-2">Recompensa: <b class="text-yellow-400">+100 Ouro</b> 🪙</p>'
+        + '<p class="text-sm text-slate-300 mt-2">🛡️ <b>Escudo de Novato de 3 dias</b> ativado — sua base não pode ser atacada por outros jogadores nesse período.</p>'
+        + '<button onclick="closeModal()" class="w-full mt-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold py-2.5 rounded-xl">COMEÇAR A EXPANSÃO</button>');
+    }, 600);
+  }
+}
 
-            const w1 = new THREE.Mesh(new THREE.BoxGeometry(14, 8, 0.6), wallMat); w1.position.set(hX, 4, hZ - 7); scene.add(w1); solidColliders.push({x: hX, z: hZ - 7, radius: 7});
-            const w2 = new THREE.Mesh(new THREE.BoxGeometry(14, 8, 0.6), wallMat); w2.position.set(hX, 4, hZ + 7); scene.add(w2); solidColliders.push({x: hX, z: hZ + 7, radius: 7});
-            const w3 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 8, 14), wallMat); w3.position.set(hX - 7, 4, hZ); scene.add(w3); solidColliders.push({x: hX - 7, z: hZ, radius: 7});
-            const w4 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 8, 14), wallMat); w4.position.set(hX + 7, 4, hZ); scene.add(w4); solidColliders.push({x: hX + 7, z: hZ, radius: 7});
+/* ---------------- comandantes / mochila ---------------- */
+function renderCommanders() {
+  el('commanders-list').innerHTML = DATA.COMMANDERS.map(c => {
+    const mine = S.player.commander === c.id;
+    const rarityColor = c.rarity === 'Lendário' ? 'text-purple-300' : 'text-amber-300';
+    return '<div class="bg-slate-900 border ' + (mine ? 'border-amber-500' : 'border-slate-800') + ' rounded-2xl p-3">'
+      + '<div class="flex justify-between items-center"><span class="font-bold text-sm">🎖️ ' + c.name + '</span>'
+      + '<span class="text-[10px] font-black ' + rarityColor + '">' + c.rarity.toUpperCase() + '</span></div>'
+      + '<div class="text-[11px] text-slate-400">' + c.country + ' • Foco: ' + c.focus + '</div>'
+      + '<div class="text-[12px] mt-1">⚡ Ativa: ' + c.active + '</div>'
+      + '<div class="text-[12px] text-slate-400">✨ Passiva: ' + c.passive + '</div>'
+      + '<div class="text-[11px] font-bold mt-1 ' + (mine ? 'text-emerald-300' : 'text-slate-500') + '">' + (mine ? '✅ Em uso' : '🔒 Em breve (MVP)') + '</div></div>';
+  }).join('');
+}
+function renderBag() {
+  el('bag-items').innerHTML =
+    '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">'
+    + '<div><div class="font-bold text-sm">⏩ Acelerador de 5 min</div><div class="text-[11px] text-slate-400">Adianta em 5 minutos a construção ou o treino atual.</div></div>'
+    + '<div class="text-right shrink-0"><div class="font-black">x' + S.items.accel5 + '</div>'
+    + '<button onclick="useAccel()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3 py-1.5 rounded-lg mt-1">USAR</button></div></div>'
+    + '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 text-[12px] text-slate-400">Vitórias: <b class="text-slate-200">' + S.stats.battlesWon + '</b> • Derrotas: <b class="text-slate-200">' + S.stats.battlesLost + '</b> • Total saqueado: 🍗 ' + fmt(S.stats.lootedFood) + ' ⛏️ ' + fmt(S.stats.lootedOre) + ' ⛽ ' + fmt(S.stats.lootedFuel) + '</div>';
+}
+function useAccel() {
+  if (S.items.accel5 <= 0) { toast('❌ Você não tem aceleradores.'); return; }
+  let target = null, label = '';
+  for (const key of Object.keys(S.buildings)) {
+    const b = S.buildings[key];
+    if (b.under && (!target || b.endsAt < target.endsAt)) { target = b; label = key === 'cc' ? 'Centro de Comando' : DATA.BUILDINGS[key].name; }
+  }
+  if (S.trainQueue.length > 0 && (!target || S.trainQueue[0].endsAt < target.endsAt)) { target = S.trainQueue[0]; label = 'Treino de ' + DATA.TROOPS[target.tier].name; }
+  if (!target) { toast('Nada em andamento para acelerar.'); return; }
+  S.items.accel5 -= 1;
+  target.endsAt = Math.max(Date.now(), target.endsAt - 5 * 60 * 1000);
+  processTime(); dirty = true; save(); renderAll();
+  toast('⏩ Acelerador usado em: ' + label);
+}
 
-            const roof = new THREE.Mesh(new THREE.ConeGeometry(12, 6, 4), roofMat);
-            roof.position.set(hX, 11, hZ); roof.rotation.y = Math.PI / 4; scene.add(roof);
+/* ---------------- modal / telas ---------------- */
+function openModal(title, html) {
+  el('modal-title').textContent = title;
+  el('modal-body').innerHTML = html;
+  const m = el('modal'); m.classList.remove('hidden'); m.classList.add('flex');
+}
+function closeModal() { const m = el('modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+function showScreen(name) {
+  for (const s of ['base', 'map', 'commanders', 'guild', 'bag']) el('screen-' + s).classList.toggle('hidden', s !== name);
+  for (const n of ['base', 'map', 'commanders', 'guild', 'bag']) {
+    const btn = el('nav-' + n);
+    btn.classList.toggle('text-amber-400', n === name);
+    btn.classList.toggle('text-slate-400', n !== name);
+  }
+  if (name === 'map') renderMap();
+  if (name === 'bag') renderBag();
+  if (!S.tutorial.done && S.tutorial.step === 3 && name === 'map') renderTutorial();
+}
 
-            doorMesh = new THREE.Mesh(new THREE.BoxGeometry(3, 5, 0.3), woodMat);
-            doorMesh.position.set(hX, 2.5, hZ + 6.8); scene.add(doorMesh);
+/* ---------------- tutorial (GDD seção 8, simplificado) ---------------- */
+function renderTutorial() {
+  const banner = el('tut-banner');
+  document.querySelectorAll('.tut-glow').forEach(e => e.classList.remove('tut-glow'));
+  if (S.tutorial.done) { banner.classList.add('hidden'); return; }
+  const step = DATA.TUTORIAL[S.tutorial.step];
+  banner.classList.remove('hidden');
+  el('tut-text').textContent = step.text;
+  const target = el(step.target);
+  if (target) target.classList.add('tut-glow');
+}
+function advanceTutorialIf(event) {
+  if (S.tutorial.done) return;
+  const step = S.tutorial.step;
+  if (step === 0 && event === 'built-farm') {
+    S.res.food += 500; S.tutorial.step = 1;
+    toast('🎖️ +500 Comida de recompensa!');
+  } else if (step === 1 && event === 'built-barracks') {
+    S.items.accel5 += 1; S.tutorial.step = 2;
+    toast('🎖️ +1 Acelerador de 5 min!');
+  } else if (step === 2 && event === 'trained') {
+    S.tutorial.step = 3;
+    toast('🎖️ Tropas prontas! Vá ao Mapa.');
+  } else return;
+  dirty = true; save(); renderTutorial(); renderObjective();
+}
+function skipTutorial() { S.tutorial.done = true; save(); renderTutorial(); renderObjective(); toast('Tutorial pulado. Bom jogo, Comandante!'); }
 
-            const winMat = new THREE.MeshStandardMaterial({ color: 0xe0f7fa, transparent: true, opacity: 0.6 });
-            const win1 = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 0.2), winMat); win1.position.set(hX - 3.5, 5, hZ + 6.9); scene.add(win1);
-            const win2 = win1.clone(); win2.position.set(hX + 3.5, 5, hZ + 6.9); scene.add(win2);
+/* ---------------- tick dinâmico (1s) ---------------- */
+function renderDynamic() {
+  renderHUD();
+  const now = Date.now();
+  /* progresso do CC */
+  const cc = S.buildings.cc;
+  if (cc.under && cc.endsAt) {
+    const total = (DATA.CC[cc.level + 1] || { time: 1 }).time * 1000;
+    const remain = Math.max(0, cc.endsAt - now);
+    el('cc-progress-fill').style.width = Math.min(100, (1 - remain / total) * 100) + '%';
+    el('cc-progress-text').textContent = 'Pronto em ' + fmtTime(remain / 1000);
+  }
+  /* contagem dos prédios */
+  for (const key of ['farm', 'barracks', 'depot', 'mine']) {
+    const b = S.buildings[key];
+    const cd = el('cd-' + key), pb = el('pb-' + key);
+    if (b.under && cd) cd.textContent = 'pronto em ' + fmtTime((b.endsAt - now) / 1000);
+    if (b.under && pb) {
+      const total = DATA.BUILDINGS[key].levels[b.level].time * 1000;
+      pb.style.width = Math.min(100, (1 - Math.max(0, b.endsAt - now) / total) * 100) + '%';
+    }
+  }
+  /* fila de treino (modal aberto) */
+  S.trainQueue.forEach((q, i) => {
+    const t = el('tq-' + i);
+    if (t) t.textContent = fmtTime((q.endsAt - now) / 1000);
+  });
+  /* marchas */
+  S.marches.forEach(m => {
+    const t = el('mc-' + m.id);
+    if (t) t.textContent = 'volta em ' + fmtTime((m.arrival_time - now) / 1000);
+  });
+}
 
-            const bed = new THREE.Mesh(new THREE.BoxGeometry(4, 1.2, 5), new THREE.MeshStandardMaterial({ color: 0x1565c0 }));
-            bed.position.set(hX - 4, 0.6, hZ - 4); scene.add(bed); bedPosition.set(hX - 4, 0, hZ - 4);
-
-            const tvStand = new THREE.Mesh(new THREE.BoxGeometry(4, 1.5, 1.5), woodMat); tvStand.position.set(hX + 4, 0.75, hZ - 5); scene.add(tvStand);
-            const tv = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 0.3), new THREE.MeshBasicMaterial({ color: 0x111111 })); tv.position.set(hX + 4, 2.5, hZ - 5); scene.add(tv);
-
-            const table = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 1.5), woodMat); table.position.set(hX, 0.75, hZ); scene.add(table);
-            const stove = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2, 2), new THREE.MeshStandardMaterial({ color: 0x37474f })); stove.position.set(hX + 4, 1, hZ + 3); scene.add(stove);
-
-            // CERCADO COM COLISÃO NAS CERCAS
-            const penGround = new THREE.Mesh(new THREE.PlaneGeometry(28, 28), new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.95 }));
-            penGround.rotation.x = -Math.PI / 2; penGround.position.set(-15, 0.03, 5); scene.add(penGround);
-
-            const fenceMat = new THREE.MeshStandardMaterial({ color: 0x6d4c41 });
-            for(let i = -14; i <= 14; i += 7) {
-                createFencePost(-29, i + 5, fenceMat);
-                createFencePost(-1, i + 
+/* ---------------- init ---------------- */
+(function init() {
+  const beforeFood = S.res.food, beforeOre = S.res.ore;
+  processTime();
+  const gainedFood = Math.floor(S.res.food - beforeFood), gainedOre = Math.floor(S.res.ore - beforeOre);
+  renderAll();
+  showScreen('base');
+  if ((gainedFood > 0 || gainedOre > 0) && S.lastSeen && Date.now() - S.lastSeen > 60000) {
+    toast('👋 Bem-vindo de volta! Produção acumulada: +' + fmt(gainedFood) + ' 🍗 +' + fmt(gainedOre) + ' ⛏️');
+  }
+  let tick = 0;
+  setInterval(() => {
+    processTime();
+    renderDynamic();
+    if (dirty) { renderAll(); dirty = false; }
+    if (++tick % 10 === 0) save();
+  }, 1000);
+  window.addEventListener('beforeunload', save);
+})();
+</script>
+</body>
+</html>
