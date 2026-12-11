@@ -43,7 +43,63 @@
   .bld { position: absolute; width: 30%; aspect-ratio: 1 / 1; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; text-align: center; padding: 4px 2px; background: linear-gradient(180deg, #24344d, #101a2c); border: 2px solid #3b4a63; border-top: 4px solid #64748b; box-shadow: 0 4px 10px rgba(0,0,0,.45); cursor: pointer; z-index: 2; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   .bld-empty { background: rgba(15,23,42,.55); border: 2px dashed #64748b; box-shadow: none; }
   .bld-under { border-color: #f59e0b; }
-  .bld .bld-icon { font-size: 26px; line-height: 1; }
+  /* ---- Estruturas isométricas (CSS puro, desenho próprio) ---- */
+  /* Cada prédio é uma estrutura desenhada em CSS sobre uma base em
+     losango (plataforma isométrica): telhado, paredes, detalhes e
+     sombra, sem imagens externas. O nível aumenta levemente o tamanho. */
+  .iso-wrap { position: relative; width: 88%; height: 56%; }
+  .iso-base { position: absolute; left: 50%; bottom: 0; width: 96%; height: 36%; transform: translateX(-50%); background: linear-gradient(180deg, #4b5a72, #232f45 60%, #1a2436); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+  .iso-base::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 55%); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+  .iso-struct { position: absolute; left: 50%; bottom: 14%; width: 70%; height: 84%; transform: translateX(-50%) scale(var(--bs, 1)); transform-origin: 50% 100%; }
+  .iso-struct > div { position: absolute; }
+  .iso-ghost { opacity: .45; }
+  .iso-base-empty { position: absolute; left: 50%; bottom: 6%; width: 62%; aspect-ratio: 1; transform: translateX(-50%) rotate(45deg); border: 2px dashed #64748b; background: rgba(15,23,42,.35); }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .15; } }
+  /* Centro de Comando: torre central com antena e alas */
+  .cc-tower { left: 32%; bottom: 0; width: 36%; height: 66%; background: linear-gradient(180deg, #93c5fd, #2563eb 55%, #1e3a8a); border-radius: 2px 2px 0 0; }
+  .cc-roof { left: 26%; bottom: 66%; width: 48%; height: 16%; background: linear-gradient(180deg, #fbbf24, #b45309); clip-path: polygon(0 100%, 50% 0, 100% 100%); }
+  .cc-ant { left: 48.5%; bottom: 82%; width: 3%; height: 18%; background: #cbd5e1; }
+  .cc-dot { left: 45%; bottom: 96%; width: 10%; height: 8%; border-radius: 50%; background: #f59e0b; animation: blink 1.2s infinite; }
+  .cc-win { width: 12%; height: 10%; background: #a5f3fc; bottom: 38%; }
+  .cc-win.l { left: 37%; } .cc-win.r { left: 51%; }
+  .cc-wing { bottom: 0; width: 20%; height: 34%; background: linear-gradient(180deg, #64748b, #334155); }
+  .cc-wing.l { left: 10%; } .cc-wing.r { right: 10%; }
+  /* Fazenda: celeiro com telhado, silo e fileiras de plantio */
+  .fm-barn { left: 14%; bottom: 0; width: 46%; height: 52%; background: linear-gradient(180deg, #b91c1c, #7f1d1d); }
+  .fm-roof { left: 10%; bottom: 52%; width: 54%; height: 22%; background: linear-gradient(180deg, #92400e, #451a03); clip-path: polygon(0 100%, 50% 0, 100% 100%); }
+  .fm-silo { right: 8%; bottom: 0; width: 20%; height: 74%; background: linear-gradient(180deg, #e2e8f0, #94a3b8); border-radius: 45% 45% 0 0 / 18% 18% 0 0; }
+  .fm-crop { left: 6%; bottom: -4%; width: 88%; height: 6%; background: repeating-linear-gradient(90deg, #22c55e 0 6px, transparent 6px 12px); }
+  /* Quartel: barracão militar com bandeira */
+  .br-hut { left: 8%; bottom: 0; width: 84%; height: 44%; background: linear-gradient(180deg, #65a30d, #3f6212); }
+  .br-roof { left: 6%; bottom: 44%; width: 88%; height: 18%; background: #1a2e05; clip-path: polygon(0 100%, 10% 0, 90% 0, 100% 100%); }
+  .br-door { left: 44%; bottom: 0; width: 12%; height: 26%; background: #1c1917; }
+  .br-flag { left: 78%; bottom: 62%; width: 2%; height: 20%; background: #e2e8f0; }
+  .br-flag::after { content: ""; position: absolute; left: 2px; top: 0; border: 4px solid transparent; border-left: 7px solid #f59e0b; }
+  /* Depósito: galpão com caixas empilhadas */
+  .dp-wh { left: 12%; bottom: 0; width: 76%; height: 50%; background: linear-gradient(180deg, #d6a55c, #8a5a2b); }
+  .dp-roof { left: 8%; bottom: 50%; width: 84%; height: 12%; background: #57534e; clip-path: polygon(0 100%, 8% 0, 92% 0, 100% 100%); }
+  .dp-door { left: 42%; bottom: 0; width: 16%; height: 30%; background: #44403c; }
+  .dp-crate { width: 14%; height: 14%; background: #f59e0b; border: 1px solid #92400e; }
+  .dp-crate.c1 { left: 2%; bottom: 0; } .dp-crate.c2 { left: 2%; bottom: 14%; } .dp-crate.c3 { left: 16%; bottom: 0; }
+  /* Mina de Minério: rocha com veios de minério e torre de perfuração */
+  .mn-rock { left: 6%; bottom: 0; width: 88%; height: 58%; background: linear-gradient(180deg, #475569, #1e293b); clip-path: polygon(0 100%, 16% 52%, 38% 14%, 62% 26%, 84% 58%, 100% 100%); }
+  .mn-ore { width: 9%; height: 9%; background: #22d3ee; transform: rotate(45deg); box-shadow: 0 0 6px #22d3ee; }
+  .mn-ore.o1 { left: 34%; bottom: 26%; } .mn-ore.o2 { left: 52%; bottom: 38%; } .mn-ore.o3 { left: 64%; bottom: 18%; }
+  .mn-drill { left: 70%; bottom: 52%; width: 4%; height: 34%; background: #94a3b8; }
+  .mn-drill::after { content: ""; position: absolute; top: 0; left: -6px; width: 16px; height: 3px; background: #94a3b8; }
+  /* Hospital: prédio branco com cruz vermelha */
+  .hp-bld { left: 20%; bottom: 0; width: 60%; height: 58%; background: linear-gradient(180deg, #f8fafc, #cbd5e1); }
+  .hp-roof { left: 18%; bottom: 58%; width: 64%; height: 8%; background: #2563eb; }
+  .hp-cross-v { left: 46%; bottom: 22%; width: 8%; height: 26%; background: #dc2626; }
+  .hp-cross-h { left: 38%; bottom: 32%; width: 24%; height: 8%; background: #dc2626; }
+  .hp-win { width: 10%; height: 8%; background: #7dd3fc; bottom: 10%; }
+  .hp-win.l { left: 28%; } .hp-win.r { left: 62%; }
+  /* Guindaste de obra (estado em construção) */
+  .crane { position: absolute; right: 2%; top: 0; width: 34%; height: 46%; }
+  .crane .mast { position: absolute; left: 0; bottom: 0; width: 3px; height: 100%; background: #fbbf24; }
+  .crane .jib { position: absolute; left: 0; top: 0; width: 100%; height: 3px; background: #fbbf24; }
+  .crane .cable { position: absolute; right: 6%; top: 3px; width: 1px; height: 55%; background: #e2e8f0; }
+  .crane .hook { position: absolute; right: 2%; top: 58%; width: 7px; height: 7px; background: #f59e0b; }
   .bld .bld-name { font-size: 11px; font-weight: 800; line-height: 1.15; }
   .bld .bld-sub { font-size: 9px; color: #94a3b8; line-height: 1.15; }
   .bld .lvl-badge { position: absolute; top: 3px; right: 4px; font-size: 9px; font-weight: 900; color: #a7f3d0; background: rgba(6,78,59,.7); padding: 1px 4px; border-radius: 9999px; }
@@ -55,7 +111,30 @@
   .prod-pulse { animation: prodPulse 1.6s ease-in-out infinite; }
   @keyframes prodPulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
   /* ---- MAPA MUNDIAL: terreno com grade e coordenadas ---- */
-  .world-terrain { background: repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 1px, transparent 1px 34px), repeating-linear-gradient(90deg, rgba(255,255,255,.03) 0 1px, transparent 1px 34px), linear-gradient(160deg, #4c6b34 0%, #425e2d 100%); border-radius: 16px; padding: 12px; }
+  /* ---- Mapa mundial: grade cartesiana 1000x1000 com viewport ---- */
+  #world-viewport { position: relative; height: 56vh; min-height: 380px; overflow: hidden; border-radius: 16px; border: 1px solid #334155; touch-action: none; background: #16240f; }
+  #world-inner { position: absolute; width: 1600px; height: 1600px; will-change: transform;
+    background-color: #1d3315;
+    background-image:
+      linear-gradient(rgba(148,163,184,.28) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148,163,184,.28) 1px, transparent 1px),
+      linear-gradient(rgba(148,163,184,.10) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148,163,184,.10) 1px, transparent 1px),
+      radial-gradient(circle at 800px 800px, rgba(239,68,68,.06), transparent 60%);
+    background-size: 160px 160px, 160px 160px, 32px 32px, 32px 32px, 1600px 1600px; }
+  .w-ring { position: absolute; border-radius: 50%; border: 2px dashed; pointer-events: none; }
+  .w-ring-label { position: absolute; transform: translate(-50%, -50%); font-size: 10px; font-weight: 800; white-space: nowrap; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  .w-axis { position: absolute; transform: translate(-50%, 0); font-size: 9px; font-weight: 800; color: #94a3b8; text-shadow: 0 1px 3px #000; pointer-events: none; white-space: nowrap; }
+  .w-poi { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 0; background: rgba(2,6,23,.82); border: 1px solid #475569; border-radius: 10px; padding: 3px 6px; cursor: pointer; color: #e2e8f0; }
+  .w-poi-ico { font-size: 18px; line-height: 1.1; }
+  .w-poi-lvl { font-size: 8px; font-weight: 800; color: #fbbf24; }
+  .w-poi-name { font-size: 9px; font-weight: 800; white-space: nowrap; }
+  .w-poi-xy { font-size: 8px; font-weight: 700; color: #6ee7b7; white-space: nowrap; }
+  .w-poi-base { border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56,189,248,.35); }
+  .w-poi-capital { border-color: #ef4444; box-shadow: 0 0 0 2px rgba(239,68,68,.4); animation: capitalPulse 1.6s infinite; }
+  @keyframes capitalPulse { 0%, 100% { box-shadow: 0 0 0 2px rgba(239,68,68,.4); } 50% { box-shadow: 0 0 0 5px rgba(239,68,68,.15); } }
+  .w-cross { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 18px; font-weight: 900; color: rgba(255,255,255,.75); text-shadow: 0 0 4px #000; pointer-events: none; z-index: 5; }
+  .w-coords { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); background: rgba(2,6,23,.85); border: 1px solid #475569; color: #a7f3d0; font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 999px; white-space: nowrap; pointer-events: none; z-index: 5; }
 </style>
 </head>
 <body class="bg-slate-950 text-slate-100 overflow-hidden">
@@ -102,15 +181,34 @@
   <main id="main" class="relative z-10 flex-1 min-h-0 overflow-y-auto px-3 pt-3 pb-24">
 
     <!-- TELA: MAPA MUNDIAL -->
-    <section id="screen-map" class="hidden world-terrain">
-      <h2 class="font-black text-sm text-slate-300 mb-1">🗺️ MAPA MUNDIAL</h2>
-      <p class="text-[12px] text-slate-400 mb-2">A base gera só 30% do necessário. Os outros 70% vêm de coletas e saques no mapa. Vitórias roubam 30% dos recursos acima da proteção do Depósito.</p>
-      <div class="text-[11px] font-bold text-emerald-200 mb-3">📍 Sua base: X: 206 Y: 249 • Grade 1000×1000</div>
+    <section id="screen-map" class="hidden">
+      <h2 class="font-black text-sm text-slate-300 mb-1">🗺️ MAPA MUNDIAL — WARZONE</h2>
+      <p class="text-[12px] text-slate-400 mb-1">Servidor Warzone • Grade cartesiana <b class="text-slate-200">1000 × 1000</b> • ~4.000 bases de jogadores.</p>
+      <p class="text-[12px] text-slate-400 mb-2">A base gera só 30% do necessário. Os outros 70% vêm de coletas e saques no mapa. Arraste o mapa para navegar e toque num ponto para abrir as ações (Atacar, Coletar, Espiar, Informações).</p>
+      <div id="world-base-line" class="text-[11px] font-bold text-emerald-200 mb-2">📍 Sua base: X: 206 Y: 249 • Grade 1000×1000</div>
+      <div class="flex gap-1.5 mb-2 items-center">
+        <label class="text-[11px] font-bold text-slate-400">X</label>
+        <input id="wx" type="number" min="0" max="1000" placeholder="0–1000" class="w-20 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-sm font-bold">
+        <label class="text-[11px] font-bold text-slate-400">Y</label>
+        <input id="wy" type="number" min="0" max="1000" placeholder="0–1000" class="w-20 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-sm font-bold">
+        <button onclick="goToCoords()" class="bg-blue-600 hover:bg-blue-500 font-bold text-xs px-3 py-2 rounded-lg">🔎 IR</button>
+        <button onclick="centerWorldOnBase()" class="bg-slate-800 border border-slate-600 font-bold text-xs px-3 py-2 rounded-lg">🏰 Base</button>
+      </div>
+      <div id="world-viewport">
+        <div id="world-inner">
+          <div id="world-rings"></div>
+          <div id="world-axes"></div>
+          <div id="world-pois"></div>
+        </div>
+        <div class="w-cross">✛</div>
+        <div id="world-coords" class="w-coords">✛ Centro: X: 500 Y: 500</div>
+      </div>
+      <div class="flex flex-wrap gap-1.5 my-2 text-[10px] font-bold">
+        <span class="px-2 py-1 rounded-full" style="background:rgba(34,197,94,.18);color:#86efac">🟢 Anel Externo — Nv 1 (borda)</span>
+        <span class="px-2 py-1 rounded-full" style="background:rgba(245,158,11,.18);color:#fcd34d">🟡 Intermediário — Nv 2–6</span>
+        <span class="px-2 py-1 rounded-full" style="background:rgba(239,68,68,.2);color:#fca5a5">🔴 Capital — centro (500,500)</span>
+      </div>
       <div id="active-marches" class="mb-3"></div>
-      <h3 class="font-bold text-sm text-emerald-300 mb-2">⛏️ Minas de recursos</h3>
-      <div id="map-mines" class="flex flex-col gap-2 mb-4"></div>
-      <h3 class="font-bold text-sm text-red-300 mb-2">⚔️ Alvos inimigos (NPC)</h3>
-      <div id="map-npcs" class="flex flex-col gap-2"></div>
     </section>
 
     <!-- TELA: COMANDANTES -->
@@ -267,15 +365,32 @@ const DATA = {
   },
   /* --- Economia do mapa mundial (GDD seção 4): regra 70/30 e saque de 30%. --- */
   ECONOMY: { baseShare: 0.30, lootPct: 0.30 },
+  // ---- MAPA MUNDIAL (GDD 7.2) -----------------------------------------
+  // Grade cartesiana 1000x1000 (~1.000.000 de tiles). Cada ponto de
+  // interesse tem coordenadas X/Y fixas. Anéis concêntricos de progressão
+  // medidos a partir da Capital (500,500): borda externa = Nv 1
+  // (iniciantes), intermediários = Nv 2 a 6 subindo ao centro, centro =
+  // Capital, disputada pelas alianças mais fortes.
+  WORLD: {
+    size: 1000,
+    capital: { x: 500, y: 500 },
+    baseDefault: { x: 206, y: 249 }, // posição da base do jogador (borda externa, Nv 1)
+    rings: [
+      { maxDist: 120, name: 'Capital', level: 'zona central', color: '#f87171', fill: 'rgba(239,68,68,.12)' },
+      { maxDist: 200, name: 'Anel Interno', level: 'Nv 4–6', color: '#fbbf24', fill: 'rgba(245,158,11,.08)' },
+      { maxDist: 320, name: 'Anel Intermediário', level: 'Nv 2–3', color: '#a3e635', fill: 'rgba(163,230,53,.06)' },
+      { maxDist: Infinity, name: 'Anel Externo', level: 'Nv 1', color: '#4ade80', fill: 'rgba(34,197,94,.05)' }
+    ]
+  },
   MAP_MINES: [
-    { id: 'mine1', name: 'Mina de Ferro',   level: 1, rate: 10000, hours: 2, risk: 'Muito Baixo', res: 'ore',   reqCC: 1 },
-    { id: 'mine2', name: 'Mina de Cristal', level: 3, rate: 90000, hours: 4, risk: 'Médio',      res: 'food',  reqCC: 4 },
-    { id: 'mine3', name: 'Mina da Capital', level: 5, rate: 750000, hours: 6, risk: 'Extremo',    res: 'fuel',  reqCC: 7 }
+    { id: 'mine1', name: 'Mina de Ferro',   level: 1, rate: 10000, hours: 2, risk: 'Muito Baixo', res: 'ore',   reqCC: 1, x: 310, y: 210 },
+    { id: 'mine2', name: 'Mina de Cristal', level: 3, rate: 90000, hours: 4, risk: 'Médio',      res: 'food',  reqCC: 4, x: 640, y: 330 },
+    { id: 'mine3', name: 'Mina da Capital', level: 5, rate: 750000, hours: 6, risk: 'Extremo',    res: 'fuel',  reqCC: 7, x: 545, y: 462 }
   ],
   NPCS: [
-    { id: 'npc1', name: 'Acampamento Bandido', level: 1, defenders: 8, stock: { food: 3000, ore: 2000, fuel: 1500 }, protection: 500,  reqCC: 1 },
-    { id: 'npc2', name: 'Fortaleza Rebelde',   level: 2, defenders: 60, stock: { food: 12000, ore: 9000, fuel: 4000 }, protection: 1500, reqCC: 3 },
-    { id: 'npc3', name: 'Base Mercenária',     level: 3, defenders: 150, stock: { food: 40000, ore: 30000, fuel: 12000 }, protection: 5000, reqCC: 6 }
+    { id: 'npc1', name: 'Acampamento Bandido', level: 1, defenders: 8, stock: { food: 3000, ore: 2000, fuel: 1500 }, protection: 500,  reqCC: 1, x: 180, y: 620 },
+    { id: 'npc2', name: 'Fortaleza Rebelde',   level: 2, defenders: 60, stock: { food: 12000, ore: 9000, fuel: 4000 }, protection: 1500, reqCC: 3, x: 700, y: 700 },
+    { id: 'npc3', name: 'Base Mercenária',     level: 3, defenders: 150, stock: { food: 40000, ore: 30000, fuel: 12000 }, protection: 5000, reqCC: 6, x: 380, y: 640 }
   ],
   /* --- Marchas (GDD seção 5). Capacidade e nº de marchas por CC (marcos do GDD). --- */
   MARCH: {
@@ -386,6 +501,8 @@ function newState() {
     },
     troops: { t1: 0, t2: 0, t3: 0, t4: 0, t5: 0 },
     wounded: 0,
+    /* posição da base no mapa mundial (grade 1000x1000) — gerada uma vez na borda externa */
+    basePos: { ...DATA.WORLD.baseDefault },
     trainQueue: [], /* [{ tier, qty, endsAt }] — fila sequencial */
     marches: [],    /* [{ id, march_type, target_id, target_name, sent, departure_time, arrival_time, loot }] */
     items: { accel5: 0 },
@@ -404,6 +521,7 @@ function load() {
     const s = JSON.parse(raw);
     if (!s || s.v !== 1 || !s.buildings || !s.res) return newState();
     ensurePositions(s); /* migração: saves antigos ganham as posições padrão */
+    if (!s.basePos) s.basePos = { ...DATA.WORLD.baseDefault }; /* migração: posição no mapa mundial */
     return s;
   } catch (e) { return newState(); }
 }
@@ -634,6 +752,27 @@ const TERRAIN_HTML =
   + '<div class="deco" style="left:8%;top:74%">🌲</div><div class="deco" style="left:47%;top:76%">🌲</div><div class="deco" style="left:88%;top:74%">🌲</div>'
   + '<div class="deco" style="left:33%;top:44%">🪨</div><div class="deco" style="left:64%;top:44%">🪨</div>';
 
+/* Estruturas isométricas desenhadas em CSS (desenho próprio do The Last
+   Unity, sem imagens externas): base em losango + partes por prédio.
+   O nível aumenta levemente a escala da estrutura. Em construção, a
+   estrutura aparece fantasma com um guindaste de obra. */
+function bldStructure(key, level, ghost) {
+  const bs = 1 + Math.min(0.18, (Math.max(1, level) - 1) * 0.06);
+  const parts = {
+    cc: '<div class="cc-wing l"></div><div class="cc-wing r"></div><div class="cc-tower"></div><div class="cc-roof"></div><div class="cc-win l"></div><div class="cc-win r"></div><div class="cc-ant"></div><div class="cc-dot"></div>',
+    farm: '<div class="fm-barn"></div><div class="fm-roof"></div><div class="fm-silo"></div><div class="fm-crop"></div>',
+    barracks: '<div class="br-hut"></div><div class="br-roof"></div><div class="br-door"></div><div class="br-flag"></div>',
+    depot: '<div class="dp-wh"></div><div class="dp-roof"></div><div class="dp-door"></div><div class="dp-crate c1"></div><div class="dp-crate c2"></div><div class="dp-crate c3"></div>',
+    mine: '<div class="mn-rock"></div><div class="mn-ore o1"></div><div class="mn-ore o2"></div><div class="mn-ore o3"></div><div class="mn-drill"></div>',
+    hospital: '<div class="hp-bld"></div><div class="hp-roof"></div><div class="hp-cross-v"></div><div class="hp-cross-h"></div><div class="hp-win l"></div><div class="hp-win r"></div>'
+  }[key] || '';
+  const crane = ghost ? '<div class="crane"><div class="mast"></div><div class="jib"></div><div class="cable"></div><div class="hook"></div></div>' : '';
+  return '<div class="iso-wrap"><div class="iso-base"></div><div class="iso-struct' + (ghost ? ' iso-ghost' : '') + '" style="--bs:' + bs.toFixed(2) + '">' + parts + '</div>' + crane + '</div>';
+}
+function bldEmptyStructure() {
+  return '<div class="iso-wrap"><div class="iso-base-empty"></div></div>';
+}
+
 function renderBaseMap() {
   if (dragActive) { pendingBaseRender = true; return; }
   el('base-map').innerHTML = TERRAIN_HTML + BASE_MAP_LOTS.map(lotHTML).join('');
@@ -656,7 +795,7 @@ function lotHTML(key) {
     const label = b.level === 0 ? 'EM CONSTRUÇÃO' : 'EVOLUINDO P/ NV ' + (b.level + 1);
     return bldDiv(key,
       handle
-      + '<div class="bld-icon">🏗️</div>'
+      + bldStructure(key, b.level, true)
       + '<div class="bld-name">' + def.name + '</div>'
       + '<div class="scaffold" style="width:86%"></div>'
       + '<div class="bar-wrap" style="width:86%"><div id="map-pb-' + key + '" class="bar-fill bar-fill-amber" style="width:' + pct + '%"></div></div>'
@@ -666,7 +805,7 @@ function lotHTML(key) {
   if (b.level === 0) {
     return bldDiv(key,
       handle
-      + '<div class="bld-icon" style="opacity:.55">' + def.icon + '</div>'
+      + bldEmptyStructure()
       + '<div class="bld-name" style="color:#cbd5e1">' + def.name + '</div>'
       + '<div class="bld-sub">+ Toque para construir</div>',
       'bld-empty');
@@ -681,7 +820,7 @@ function lotHTML(key) {
   if (key === 'barracks') effect = 'Treina tropas • ' + fmt(totalTroops()) + ' em campo';
   return bldDiv(key,
     handle + '<span class="lvl-badge">Nv ' + b.level + '</span>'
-    + '<div class="bld-icon">' + def.icon + '</div>'
+    + bldStructure(key, b.level, false)
     + '<div class="bld-name">' + def.name + '</div>'
     + '<div class="bld-sub">' + effect + '</div>' + chip,
     '');
@@ -695,7 +834,7 @@ function ccLotHTML() {
     const pct = Math.min(100, (1 - remain / total) * 100);
     return bldDiv('cc',
       handle
-      + '<div class="bld-icon">🏗️</div>'
+      + bldStructure('cc', b.level, true)
       + '<div class="bld-name">Centro de Comando</div>'
       + '<div class="scaffold" style="width:86%"></div>'
       + '<div class="bar-wrap" style="width:86%"><div id="map-pb-cc" class="bar-fill bar-fill-amber" style="width:' + pct + '%"></div></div>'
@@ -704,7 +843,7 @@ function ccLotHTML() {
   }
   return bldDiv('cc',
     handle + '<span class="lvl-badge">Nv ' + b.level + '</span>'
-    + '<div class="bld-icon">🏰</div>'
+    + bldStructure('cc', b.level, false)
     + '<div class="bld-name">Centro de Comando</div>'
     + '<div class="bld-sub">' + commanderById(S.player.commander).name.split(',')[0] + ' • ' + marchSlots() + ' marcha(s) • máx. ' + fmt(marchCap()) + '</div>',
     '');
@@ -714,7 +853,7 @@ function hospitalLotHTML() {
   const handle = moveMode ? '<span class="drag-handle">✥</span>' : '';
   return bldDiv('hospital',
     handle
-    + '<div class="bld-icon">🏥</div>'
+    + bldStructure('hospital', 1, false)
     + '<div class="bld-name">Hospital</div>'
     + '<div class="bld-sub">Cap. ' + fmt(hospitalCap()) + ' • Feridos: <b id="map-hosp-wounded" class="' + (w > 0 ? 'text-red-300' : 'text-slate-200') + '">' + fmt(w) + '</b>' + (w > 0 ? ' • curando 1/5s' : ' • nenhum em tratamento') + '</div>',
     '');
@@ -972,8 +1111,114 @@ function trainTroop(tier) {
 }
 function commanderById(id) { return DATA.COMMANDERS.find(c => c.id === id) || DATA.COMMANDERS[0]; }
 
-/* ---------------- mapa mundial ---------------- */
+/* ---------------- mapa mundial (grade cartesiana 1000x1000) ---------------- */
+/* O mapa é um plano de 1600x1600px (1,6px por tile) dentro de um viewport
+   com pan por arrastar. Não renderizamos 1 milhão de tiles: a grade é um
+   fundo CSS e só os pontos de interesse são elementos reais, posicionados
+   por % a partir das coordenadas X/Y guardadas em DATA. */
+const WORLD_PX = 1600; /* px do plano interno (1000 tiles) */
+const WORLD_SCALE = WORLD_PX / 1000; /* 1,6 px por tile */
+let worldPan = { x: 0, y: 0 }, worldView = { w: 390, h: 460 };
+let worldDrag = null, worldDragged = false, worldBuilt = false, worldInitCentered = false;
+
+function ringFor(x, y) {
+  const d = Math.hypot(x - DATA.WORLD.capital.x, y - DATA.WORLD.capital.y);
+  for (const r of DATA.WORLD.rings) if (d < r.maxDist) return r;
+  return DATA.WORLD.rings[DATA.WORLD.rings.length - 1];
+}
+function measureWorldView() {
+  const vp = el('world-viewport');
+  if (!vp || !vp.getBoundingClientRect) return;
+  const r = vp.getBoundingClientRect();
+  if (r.width > 0) { worldView.w = r.width; worldView.h = r.height; }
+  worldClampPan(); applyWorldPan();
+}
+function worldClampPan() {
+  worldPan.x = Math.min(0, Math.max(worldView.w - WORLD_PX, worldPan.x));
+  worldPan.y = Math.min(0, Math.max(worldView.h - WORLD_PX, worldPan.y));
+}
+function applyWorldPan() { const inner = el('world-inner'); if (inner) inner.style.transform = 'translate(' + worldPan.x + 'px,' + worldPan.y + 'px)'; }
+function worldCenterCoords() {
+  return { x: Math.round((worldView.w / 2 - worldPan.x) / WORLD_SCALE), y: Math.round((worldView.h / 2 - worldPan.y) / WORLD_SCALE) };
+}
+function updateWorldCoords() {
+  const t = el('world-coords');
+  if (t) { const c = worldCenterCoords(); t.textContent = '✛ Centro: X: ' + c.x + ' Y: ' + c.y; }
+}
+function centerWorldOn(x, y) {
+  x = Math.max(0, Math.min(1000, x)); y = Math.max(0, Math.min(1000, y));
+  worldPan.x = worldView.w / 2 - x * WORLD_SCALE;
+  worldPan.y = worldView.h / 2 - y * WORLD_SCALE;
+  worldClampPan(); applyWorldPan(); updateWorldCoords();
+}
+function centerWorldOnBase() { centerWorldOn(S.basePos.x, S.basePos.y); toast('📍 Centralizado na sua base.'); }
+function goToCoords() {
+  const x = parseInt((el('wx') || {}).value, 10), y = parseInt((el('wy') || {}).value, 10);
+  if (isNaN(x) || isNaN(y) || x < 0 || x > 1000 || y < 0 || y > 1000) { toast('❌ Coordenadas inválidas — use X e Y de 0 a 1000.'); return; }
+  centerWorldOn(x, y);
+}
+function buildWorldStatic() {
+  if (worldBuilt) return; worldBuilt = true;
+  const cx = DATA.WORLD.capital.x * WORLD_SCALE, cy = DATA.WORLD.capital.y * WORLD_SCALE;
+  let rings = '';
+  for (const r of DATA.WORLD.rings) {
+    if (!isFinite(r.maxDist)) continue;
+    const rad = r.maxDist * WORLD_SCALE;
+    rings += '<div class="w-ring" style="left:' + (cx - rad) + 'px;top:' + (cy - rad) + 'px;width:' + (rad * 2) + 'px;height:' + (rad * 2) + 'px;border-color:' + r.color + ';background:' + r.fill + '"></div>';
+    rings += '<div class="w-ring-label" style="left:' + cx + 'px;top:' + (cy - rad - 6) + 'px;color:' + r.color + '">' + r.name + ' • ' + r.level + '</div>';
+  }
+  rings += '<div class="w-ring-label" style="left:70px;top:34px;color:#4ade80">Anel Externo • Nv 1</div>';
+  let axes = '';
+  [0, 250, 500, 750, 1000].forEach(v => {
+    axes += '<div class="w-axis" style="left:' + (v * WORLD_SCALE) + 'px;top:6px">X ' + v + '</div>';
+    axes += '<div class="w-axis" style="left:8px;top:' + (v * WORLD_SCALE) + 'px">Y ' + v + '</div>';
+  });
+  el('world-rings').innerHTML = rings;
+  el('world-axes').innerHTML = axes;
+  bindWorldPan();
+}
+function bindWorldPan() {
+  const vp = el('world-viewport');
+  if (!vp || vp._panBound) return; vp._panBound = true;
+  vp.addEventListener('pointerdown', e => {
+    worldDrag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, px: worldPan.x, py: worldPan.y, moved: false };
+    try { vp.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  vp.addEventListener('pointermove', e => {
+    if (!worldDrag || e.pointerId !== worldDrag.id) return;
+    const dx = e.clientX - worldDrag.sx, dy = e.clientY - worldDrag.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 8) worldDrag.moved = true;
+    if (!worldDrag.moved) return;
+    worldDragged = true;
+    worldPan.x = worldDrag.px + dx; worldPan.y = worldDrag.py + dy;
+    worldClampPan(); applyWorldPan(); updateWorldCoords();
+  });
+  const end = e => {
+    if (!worldDrag || e.pointerId !== worldDrag.id) return;
+    worldDrag = null;
+    if (worldDragged) setTimeout(() => { worldDragged = false; }, 50);
+  };
+  vp.addEventListener('pointerup', end);
+  vp.addEventListener('pointercancel', end);
+  /* Toque num ponto: abre o menu de ações (Atacar/Coletar/Espiar/Info). */
+  vp.addEventListener('click', e => {
+    const poi = e.target && e.target.closest ? e.target.closest('.w-poi') : null;
+    if (!poi || worldDragged) return;
+    openWorldPoint(poi.dataset.kind, poi.dataset.id);
+  });
+}
+/* Marcador de um ponto de interesse no plano (posição por % de X/Y). */
+function poiHTML(kind, d) {
+  const ico = kind === 'mine' ? '⛏️' : '🏴‍☠️';
+  const locked = S.buildings.cc.level < d.reqCC;
+  return '<button class="w-poi" data-id="' + d.id + '" data-kind="' + kind + '" style="left:' + (d.x / 10) + '%;top:' + (d.y / 10) + '%;' + (locked ? 'opacity:.6' : '') + '">'
+    + '<span class="w-poi-ico">' + ico + '</span><span class="w-poi-lvl">Nv ' + d.level + (locked ? ' 🔒' : '') + '</span>'
+    + '<span class="w-poi-name">' + d.name + '</span>'
+    + '<span class="w-poi-xy">X: ' + d.x + ' Y: ' + d.y + '</span></button>';
+}
 function renderMap() {
+  buildWorldStatic();
+  measureWorldView();
   /* marchas ativas */
   const am = el('active-marches');
   if (S.marches.length === 0) {
@@ -983,30 +1228,92 @@ function renderMap() {
       '<div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 mb-1 text-xs flex justify-between"><span>⛏️ ' + m.target_name + ' • ' + m.sent + ' soldados</span><b class="text-amber-300" id="mc-' + m.id + '"></b></div>'
     ).join('');
   }
-  /* minas */
-  el('map-mines').innerHTML = DATA.MAP_MINES.map((mine, i) => {
-    const locked = S.buildings.cc.level < mine.reqCC;
-    return '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">'
-      + '<div><div class="font-bold text-sm">⛏️ ' + mine.name + ' <span class="text-[10px] text-slate-400">Nv ' + mine.level + '</span></div>'
-      + '<div class="text-[11px] text-slate-400">' + fmt(mine.rate) + ' ' + resName(mine.res) + '/hora • ' + mine.hours + 'h de coleta • Risco: ' + mine.risk + ' • Total: ' + fmt(mine.rate * mine.hours) + '</div>'
-      + '<div class="text-[10px] font-bold text-emerald-300">📍 X: ' + (206 + i * 137) + ' Y: ' + (249 + i * 89) + '</div></div>'
-      + (locked
-        ? '<span class="text-[11px] font-bold text-slate-500 shrink-0">🔒 CC Nv ' + mine.reqCC + '</span>'
-        : '<button onclick="startCollect(\'' + mine.id + '\')" class="bg-emerald-600 hover:bg-emerald-500 font-bold text-xs px-3 py-2 rounded-lg shrink-0">COLETAR</button>')
-      + '</div>';
-  }).join('');
-  /* NPCs */
-  el('map-npcs').innerHTML = DATA.NPCS.map((npc, i) => {
-    const locked = S.buildings.cc.level < npc.reqCC;
-    return '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">'
-      + '<div><div class="font-bold text-sm">🏴‍☠️ ' + npc.name + ' <span class="text-[10px] text-slate-400">Nv ' + npc.level + '</span></div>'
-      + '<div class="text-[11px] text-slate-400">' + npc.defenders + ' defensores • Saqueável: ' + costText(npc.stock) + ' (proteção ' + fmt(npc.protection) + ')</div>'
-      + '<div class="text-[10px] font-bold text-emerald-300">📍 X: ' + (420 + i * 53) + ' Y: ' + (139 + i * 171) + '</div></div>'
-      + (locked
-        ? '<span class="text-[11px] font-bold text-slate-500 shrink-0">🔒 CC Nv ' + npc.reqCC + '</span>'
-        : '<button onclick="openAttack(\'' + npc.id + '\')" class="bg-red-600 hover:bg-red-500 font-bold text-xs px-3 py-2 rounded-lg shrink-0">ATACAR</button>')
-      + '</div>';
-  }).join('');
+  /* linha da base do jogador */
+  const bl = el('world-base-line');
+  if (bl) bl.textContent = '📍 Sua base: X: ' + S.basePos.x + ' Y: ' + S.basePos.y + ' • Grade 1000×1000 • Servidor Warzone';
+  /* pontos de interesse sobre o plano */
+  const cap = DATA.WORLD.capital;
+  const pois =
+    '<button class="w-poi w-poi-base" data-id="base" data-kind="base" style="left:' + (S.basePos.x / 10) + '%;top:' + (S.basePos.y / 10) + '%">'
+    + '<span class="w-poi-ico">🏰</span><span class="w-poi-name">Sua base</span>'
+    + '<span class="w-poi-xy">X: ' + S.basePos.x + ' Y: ' + S.basePos.y + '</span></button>'
+    + '<button class="w-poi w-poi-capital" data-id="capital" data-kind="capital" style="left:' + (cap.x / 10) + '%;top:' + (cap.y / 10) + '%">'
+    + '<span class="w-poi-ico">👑</span><span class="w-poi-name">CAPITAL</span>'
+    + '<span class="w-poi-xy">X: ' + cap.x + ' Y: ' + cap.y + '</span></button>'
+    + DATA.MAP_MINES.map(m => poiHTML('mine', m)).join('')
+    + DATA.NPCS.map(n => poiHTML('npc', n)).join('');
+  el('world-pois').innerHTML = pois;
+  updateWorldCoords();
+  if (!worldInitCentered) { worldInitCentered = true; centerWorldOnBase(); }
+}
+/* Menu de ações do ponto (GDD 7.2: Atacar / Coletar / Espiar / Informações). */
+function openWorldPoint(kind, id) {
+  if (kind === 'capital') {
+    openModal('👑 Capital — X: 500 Y: 500',
+      '<div class="text-sm text-slate-300">Centro do servidor Warzone, no coração do mapa (500,500). É disputada pelas alianças mais fortes — quem a controla domina o servidor.</div>'
+      + '<div class="text-[12px] text-slate-400 mt-2">Anel: <b class="text-red-300">Capital — zona central</b>. Ataques à Capital chegam com as guerras de aliança (futuro).</div>'
+      + '<button onclick="closeModal(); spyPoint(\'capital\',\'capital\')" class="mt-3 w-full bg-slate-700 hover:bg-slate-600 font-bold text-sm py-2.5 rounded-xl">🔍 ESPIAR</button>');
+    return;
+  }
+  if (kind === 'base') {
+    openModal('🏰 Sua base — X: ' + S.basePos.x + ' Y: ' + S.basePos.y,
+      '<div class="text-sm text-slate-300">Sua base fica no Anel Externo (' + ringFor(S.basePos.x, S.basePos.y).name + ' — ' + ringFor(S.basePos.x, S.basePos.y).level + '), a zona de iniciantes. Volte pela aba <b>Base</b> para construir e evoluir.</div>'
+      + '<button onclick="closeModal(); showScreen(\'base\')" class="mt-3 w-full bg-blue-600 hover:bg-blue-500 font-bold text-sm py-2.5 rounded-xl">🏰 IR PARA A BASE</button>');
+    return;
+  }
+  const d = kind === 'mine' ? DATA.MAP_MINES.find(m => m.id === id) : DATA.NPCS.find(n => n.id === id);
+  if (!d) return;
+  const ring = ringFor(d.x, d.y);
+  const locked = S.buildings.cc.level < d.reqCC;
+  let body = '<div class="text-sm text-slate-300">📍 X: ' + d.x + ' Y: ' + d.y + ' • ' + ring.name + ' (' + ring.level + ')</div>';
+  if (locked) body += '<div class="text-[12px] font-bold text-slate-400 mt-1">🔒 Desbloqueia no CC Nv ' + d.reqCC + ' (seu CC: Nv ' + S.buildings.cc.level + ').</div>';
+  if (kind === 'mine') {
+    body += '<div class="text-[12px] text-slate-400 mt-1">' + fmt(d.rate) + ' ' + resName(d.res) + '/hora • ' + d.hours + 'h • Risco: ' + d.risk + ' • Total: ' + fmt(d.rate * d.hours) + '</div>';
+    body += '<div class="grid grid-cols-2 gap-2 mt-3">'
+      + '<button onclick="closeModal(); startCollect(\'' + d.id + '\')" class="bg-emerald-600 hover:bg-emerald-500 font-bold text-sm py-2.5 rounded-xl ' + (locked ? 'opacity-40 pointer-events-none' : '') + '">⛏️ COLETAR</button>'
+      + '<button onclick="spyPoint(\'mine\',\'' + d.id + '\')" class="bg-slate-700 hover:bg-slate-600 font-bold text-sm py-2.5 rounded-xl">🔍 ESPIAR</button>'
+      + '<button onclick="infoPoint(\'mine\',\'' + d.id + '\')" class="bg-slate-800 border border-slate-600 font-bold text-sm py-2.5 rounded-xl col-span-2">ℹ️ INFORMAÇÕES</button></div>';
+  } else {
+    body += '<div class="text-[12px] text-slate-400 mt-1">' + d.defenders + ' defensores • Saqueável: ' + costText(d.stock) + ' (proteção ' + fmt(d.protection) + ')</div>';
+    body += '<div class="grid grid-cols-2 gap-2 mt-3">'
+      + '<button onclick="closeModal(); openAttack(\'' + d.id + '\')" class="bg-red-600 hover:bg-red-500 font-bold text-sm py-2.5 rounded-xl ' + (locked ? 'opacity-40 pointer-events-none' : '') + '">⚔️ ATACAR</button>'
+      + '<button onclick="spyPoint(\'npc\',\'' + d.id + '\')" class="bg-slate-700 hover:bg-slate-600 font-bold text-sm py-2.5 rounded-xl">🔍 ESPIAR</button>'
+      + '<button onclick="infoPoint(\'npc\',\'' + d.id + '\')" class="bg-slate-800 border border-slate-600 font-bold text-sm py-2.5 rounded-xl col-span-2">ℹ️ INFORMAÇÕES</button></div>';
+  }
+  openModal((kind === 'mine' ? '⛏️ ' : '🏴‍☠️ ') + d.name + ' — Nv ' + d.level, body);
+}
+function spyPoint(kind, id) {
+  if (kind === 'capital') {
+    openModal('🔍 Espionagem — Capital', '<div class="text-sm text-slate-300">Batedores relatam: a Capital está sob controle da aliança mais forte do servidor. Guarnição pesada, muralhas altas e reforços de várias alianças. <b class="text-red-300">Não é um alvo para um comandante iniciante.</b></div>');
+    return;
+  }
+  const d = kind === 'mine' ? DATA.MAP_MINES.find(m => m.id === id) : DATA.NPCS.find(n => n.id === id);
+  if (!d) return;
+  if (kind === 'mine') {
+    openModal('🔍 Espionagem — ' + d.name,
+      '<div class="text-sm text-slate-300">📍 X: ' + d.x + ' Y: ' + d.y + ' • ' + ringFor(d.x, d.y).name + '</div>'
+      + '<div class="text-[13px] text-slate-400 mt-2">Rendimento: <b class="text-slate-200">' + fmt(d.rate) + ' ' + resName(d.res) + '/h</b> por ' + d.hours + 'h (total ' + fmt(d.rate * d.hours) + '). Risco de emboscada: <b class="text-slate-200">' + d.risk + '</b>. Nenhuma guarnição fixa — leve 10 Fuzileiros de escolta.</div>');
+  } else {
+    const power = totalTroops();
+    const tip = power >= d.defenders ? 'Você tem força para vencer — ataque quando quiser.' : 'Seus ' + fmt(power) + ' soldados são poucos para ' + fmt(d.defenders) + ' defensores. Treine mais tropas antes de atacar.';
+    openModal('🔍 Espionagem — ' + d.name,
+      '<div class="text-sm text-slate-300">📍 X: ' + d.x + ' Y: ' + d.y + ' • ' + ringFor(d.x, d.y).name + '</div>'
+      + '<div class="text-[13px] text-slate-400 mt-2">Defensores: <b class="text-slate-200">' + fmt(d.defenders) + '</b> • Estoque: ' + costText(d.stock) + ' • Proteção do Depósito inimigo: ' + fmt(d.protection) + '.</div>'
+      + '<div class="text-[13px] text-amber-300 mt-2">⚔️ ' + tip + '</div>');
+  }
+}
+function infoPoint(kind, id) {
+  const d = kind === 'mine' ? DATA.MAP_MINES.find(m => m.id === id) : DATA.NPCS.find(n => n.id === id);
+  if (!d) return;
+  if (kind === 'mine') {
+    openModal('ℹ️ ' + d.name,
+      '<div class="text-sm text-slate-300">Mina Nv ' + d.level + ' — 📍 X: ' + d.x + ' Y: ' + d.y + ' (' + ringFor(d.x, d.y).name + ').</div>'
+      + '<div class="text-[13px] text-slate-400 mt-2">Coleta de ' + resName(d.res) + ': ' + fmt(d.rate) + '/h por ' + d.hours + 'h. A base gera só 30% do necessário — o resto vem daqui. Requer CC Nv ' + d.reqCC + ' e 10 Fuzileiros de escolta.</div>');
+  } else {
+    openModal('ℹ️ ' + d.name,
+      '<div class="text-sm text-slate-300">Alvo NPC Nv ' + d.level + ' — 📍 X: ' + d.x + ' Y: ' + d.y + ' (' + ringFor(d.x, d.y).name + ').</div>'
+      + '<div class="text-[13px] text-slate-400 mt-2">Defensores: ' + fmt(d.defenders) + ' • Estoque: ' + costText(d.stock) + ' • Vitória rouba 30% acima da proteção (' + fmt(d.protection) + '). 80% das baixas vão ao hospital, 20% morrem. Requer CC Nv ' + d.reqCC + '.</div>');
+  }
 }
 function startCollect(mineId) {
   const mine = DATA.MAP_MINES.find(m => m.id === mineId);
@@ -1274,7 +1581,7 @@ function renderDynamic() {
   renderAll();
   showScreen('base');
   measureSafeArea();
-  window.addEventListener('resize', measureSafeArea);
+  window.addEventListener('resize', () => { measureSafeArea(); measureWorldView(); });
   if ((gainedFood > 0 || gainedOre > 0) && S.lastSeen && Date.now() - S.lastSeen > 60000) {
     toast('👋 Bem-vindo de volta! Produção acumulada: +' + fmt(gainedFood) + ' 🍗 +' + fmt(gainedOre) + ' ⛏️');
   }

@@ -21,14 +21,22 @@ automaticamente no navegador (`localStorage`, chave `thelastunity_save_v1`).
   contando com o app aberto (timestamp de término, como no GDD).
 - **Mapa da base em tela cheia:** o terreno (grama, estradas de terra e praça)
   ocupa a tela toda do celular, com o HUD e o menu flutuando por cima. Os prédios
-  ficam posicionados no mapa como estruturas e podem ser arrastados (botão 🔀 Mover,
-  com snap e sem sobrepor outro prédio) — a posição salva junto com o progresso.
+  são estruturas isométricas desenhadas em CSS sobre uma base em losango
+  (Centro de Comando com torre e antena, celeiro com silo, barracão militar,
+  galpão com caixas, rocha de minério e hospital com cruz — desenho próprio,
+  sem imagens externas) e podem ser arrastados (botão 🔀 Mover, com snap e
+  sem sobrepor outro prédio) — a posição salva junto com o progresso.
   Os cards de prédios abrem no botão 🏭 Prédios, num painel deslizante sobre o mapa.
 - **Tropas:** treine Fuzileiros T1 no Quartel (lote de 10, 60s). T2–T5 desbloqueiam
   com o nível do Centro de Comando (Nv 4, 7, 10 e 13).
 - **Hospital:** 80% das baixas vão para o hospital e voltam a lutar; 20% morrem.
-- **Mapa mundial:** colete minas de recursos (a base gera só 30% do necessário) e
-  ataque NPCs — vitórias roubam 30% dos recursos acima da proteção do Depósito.
+- **Mapa mundial:** servidor Warzone em grade cartesiana 1000×1000
+  (~1.000.000 de tiles), com viewport arrastável, busca por coordenadas X/Y,
+  anéis concêntricos de progressão (borda Nv 1 → intermediários Nv 2–6 →
+  Capital em 500,500) e a base do jogador marcada no mapa. Toque num ponto
+  abre Atacar / Coletar / Espiar / Informações. Colete minas de recursos
+  (a base gera só 30% do necessário) e ataque NPCs — vitórias roubam 30%
+  dos recursos acima da proteção do Depósito.
 - **Comandantes:** 6 comandantes por país (Brasil, EUA, Rússia, China, Alemanha,
   Japão), com habilidade ativa e passiva.
 - **Tutorial:** os primeiros 15 minutos guiados — construir Fazenda e Quartel,
