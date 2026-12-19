@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THE GRIN — baixar o jogo</title>
+<style>body{background:#000;color:#eee;font-family:system-ui,sans-serif;text-align:center;padding:40px 20px}h1{letter-spacing:.2em} .red{color:#e33} button{background:#900;color:#fff;border:0;padding:18px 34px;font-size:20px;border-radius:12px} #st{color:#aaa;margin-top:18px} small{color:#777}</style></head>
+<body><h1>THE GRIN</h1><p class="red">Não confie no sorriso.</p>
+<p>Você não mata ele. Você foge dele.</p>
+<button id="b" onclick="dl()">⬇ Baixar o jogo (Android)</button>
+<p id="st">Preparando download…</p>
+<p><small>Depois de baixar, abra o arquivo e permita instalar desta fonte.<br>Um jogo de Jackson Carini e Pietro Artifon · v61</small></p>
+<script>
+const N=15;let busy=false;
+async function dl(){if(busy)return;busy=true;const st=document.getElementById('st');
+try{let parts=[];
+for(let i=0;i<N;i++){st.textContent='Baixando… '+Math.round(i/N*100)+'%';
+const r=await fetch('apk-'+String(i).padStart(2,'0')+'.txt');if(!r.ok)throw 0;
+const t=await r.text();const bin=atob(t.trim());const u=new Uint8Array(bin.length);
+for(let j=0;j<bin.length;j++)u[j]=bin.charCodeAt(j);parts.push(u);}
+const blob=new Blob(parts,{type:'application/vnd.android.package-archive'});
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='the-grin.apk';a.click();
+st.textContent='Download iniciado. Abra o arquivo the-grin.apk para instalar.';}
+catch(e){st.textContent='Falhou — toque no botão para tentar de novo.';busy=false;}}
+window.addEventListener('load',()=>setTimeout(dl,600));
+</script></body></html>
