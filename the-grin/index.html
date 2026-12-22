@@ -5,13 +5,13 @@
 <p>Você não mata ele. Você foge dele.</p>
 <button id="b" onclick="dl()">⬇ Baixar o jogo (Android)</button>
 <p id="st">Preparando download…</p>
-<p><small>Depois de baixar, abra o arquivo e permita instalar desta fonte.<br>Um jogo de Jackson Carini e Pietro Artifon · v65</small></p>
+<p><small>Depois de baixar, abra o arquivo e permita instalar desta fonte.<br>Um jogo de Jackson Carini e Pietro Artifon · v66</small></p>
 <script>
-const N=25;let busy=false;
+const N=26;let busy=false;
 async function dl(){if(busy)return;busy=true;const st=document.getElementById('st');
 try{let parts=[];
 for(let i=0;i<N;i++){st.textContent='Baixando… '+Math.round(i/N*100)+'%';
-const r=await fetch('apk65-'+String(i).padStart(2,'0')+'.txt');if(!r.ok)throw 0;
+const r=await fetch('apk66-'+String(i).padStart(2,'0')+'.txt');if(!r.ok)throw 0;
 const t=await r.text();const bin=atob(t.trim());const u=new Uint8Array(bin.length);
 for(let j=0;j<bin.length;j++)u[j]=bin.charCodeAt(j);parts.push(u);}
 const blob=new Blob(parts,{type:'application/vnd.android.package-archive'});
