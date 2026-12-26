@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2a43">
+<title>Shelf Baixo — Controle de Posições</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root{
+  --bg:#eef2f6; --card:#fff; --ink:#14202e; --muted:#5b6b7c; --line:#d7e0ea;
+  --navy:#0f2a43; --blue:#1463b8; --orange:#e8720c; --red:#d92d20; --amber:#e8a00c; --green:#12805c;
+  --radius:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:96px}
+header{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;padding:14px 16px calc(12px + env(safe-area-inset-top,0px));padding-top:calc(14px + env(safe-area-inset-top,0px))}
+header .row{display:flex;align-items:center;gap:10px}
+header h1{font-size:20px;margin:0;flex:1;line-height:1.15}
+header h1 small{display:block;font-size:12px;font-weight:400;opacity:.75;margin-top:2px}
+.badge{font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:#12805c;color:#fff;white-space:nowrap}
+.badge.off{background:var(--orange)}
+.icon-btn{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:12px;min-width:44px;height:44px;font-size:20px;cursor:pointer}
+#installBtn{display:none;background:var(--orange);color:#fff;border:0;border-radius:12px;height:44px;padding:0 14px;font-weight:700;font-size:14px;cursor:pointer}
+main{max-width:760px;margin:0 auto;padding:14px 14px 0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center}
+.stat b{display:block;font-size:24px;line-height:1}
+.stat span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.stat.crit b{color:var(--red)} .stat.warn b{color:var(--amber)}
+.searchbar{display:flex;gap:8px;margin-bottom:10px}
+.searchbar input{flex:1;height:52px;border:1px solid var(--line);border-radius:14px;padding:0 14px;font-size:16px;background:#fff;min-width:0}
+.searchbar select{height:52px;border:1px solid var(--line);border-radius:14px;padding:0 8px;font-size:14px;background:#fff;max-width:132px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;min-height:44px}
+.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin-bottom:10px;display:flex;gap:12px;cursor:pointer}
+.card.retirado{opacity:.55}
+.thumb{width:84px;height:84px;border-radius:12px;object-fit:cover;background:#dbe5ef;flex:0 0 84px}
+.thumb.empty{display:flex;align-items:center;justify-content:center;font-size:30px;color:#8aa0b5}
+.card .body{flex:1;min-width:0}
+.pos{font-size:20px;font-weight:800;letter-spacing:.01em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:#e6eef7;color:var(--navy)}
+.tag.ex{background:#fff1e0;color:#9a4d00}
+.tag.ok{background:#e2f4ec;color:var(--green)}
+.tag.ret{background:#eceff3;color:var(--muted)}
+.meta{font-size:14px;color:var(--muted);margin-top:3px;line-height:1.45;word-break:break-word}
+.meta b{color:var(--ink)}
+.shelfrow{display:flex;align-items:center;gap:10px;margin-top:8px}
+.bar{flex:1;height:12px;background:#e6edf4;border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px}
+.shelfnum{font-weight:800;font-size:16px;min-width:74px;text-align:right}
+.dias{font-size:13px;font-weight:700}
+.dias.vencido{color:var(--red)} .dias.perto{color:var(--orange)} .dias.ok{color:var(--green)}
+.empty-state{text-align:center;color:var(--muted);padding:48px 20px;font-size:15px;line-height:1.6}
+.fab{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--orange);color:#fff;border:0;border-radius:999px;height:60px;padding:0 24px;font-size:17px;font-weight:800;box-shadow:0 8px 24px rgba(15,42,67,.35);cursor:pointer}
+.sheet{position:fixed;inset:0;z-index:40;background:rgba(10,25,40,.55);display:none}
+.sheet.open{display:block}
+.panel{position:absolute;left:0;right:0;bottom:0;top:4%;background:#fff;border-radius:20px 20px 0 0;overflow-y:auto;padding:18px 16px calc(24px + env(safe-area-inset-bottom,0px));max-width:760px;margin:0 auto}
+.panel h2{margin:0 0 4px;font-size:20px}
+.panel .sub{color:var(--muted);font-size:13px;margin-bottom:14px}
+label{display:block;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 6px}
+input[type=text],input[type=date],input[type=number],select,textarea{width:100%;min-height:54px;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;font-size:17px;background:#fff;color:var(--ink);font-family:inherit}
+textarea{min-height:76px;resize:vertical}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2 label{margin-top:14px}
+.shelfctl{display:flex;align-items:center;gap:12px}
+.shelfctl input[type=range]{flex:1;height:44px;accent-color:var(--orange)}
+.shelfctl .numwrap{display:flex;align-items:center;gap:4px}
+.shelfctl input[type=number]{width:86px;text-align:center;font-weight:800}
+.hint{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.45}
+.photos{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.ph{position:relative;width:104px;height:104px}
+.ph img{width:104px;height:104px;object-fit:cover;border-radius:14px;border:1px solid var(--line)}
+.ph button{position:absolute;top:-8px;right:-8px;width:34px;height:34px;border-radius:50%;border:0;background:var(--red);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
+.btnrow{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.btn{flex:1;min-height:56px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font-size:16px;font-weight:700;cursor:pointer;padding:10px 14px;color:var(--ink)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.orange{background:var(--orange);border-color:var(--orange);color:#fff}
+.btn.danger{color:var(--red);border-color:#f3c2bd}
+.btn:active{transform:scale(.98)}
+.menu{position:absolute;top:calc(66px + env(safe-area-inset-top,0px));right:12px;background:#fff;border-radius:16px;box-shadow:0 14px 40px rgba(10,25,40,.3);padding:8px;min-width:250px;display:none;z-index:50}
+.menu.open{display:block}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:14px 12px;font-size:16px;border-radius:10px;cursor:pointer;color:var(--ink)}
+.menu button:active{background:#eef2f6}
+.viewer{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding:16px}
+.viewer.open{display:flex}
+.viewer img{max-width:100%;max-height:82vh;border-radius:12px}
+.viewer button{min-height:50px;padding:0 28px;border-radius:999px;border:0;font-size:16px;font-weight:700;cursor:pointer}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:70;background:var(--navy);color:#fff;padding:13px 20px;border-radius:999px;font-size:15px;font-weight:600;display:none;max-width:92vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.version{text-align:center;color:#93a5b8;font-size:12px;padding:18px 0 4px}
+.alertbanner{display:none;background:#fdecea;border:1.5px solid #f3c2bd;border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:15px;line-height:1.45}
+.alertbanner.show{display:block}
+.alertbanner button{margin-top:10px;width:100%;min-height:50px;border:0;border-radius:12px;background:var(--red);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
+#printArea{display:none}
+@media print{
+  body>*{display:none!important}
+  #printArea{display:block!important;color:#000;padding:10px}
+  #printArea table{width:100%;border-collapse:collapse;font-size:12px}
+  #printArea th,#printArea td{border:1px solid #999;padding:5px 6px;text-align:left}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="row">
+    <h1>Shelf Baixo<small>Controle de posições no porta-paletes</small></h1>
+    <span class="badge" id="netBadge">Online</span>
+    <button id="installBtn" type="button">Instalar</button>
+    <button class="icon-btn" id="menuBtn" type="button" aria-label="Menu">⋮</button>
+  </div>
+  <nav class="menu" id="menu">
+    <button type="button" id="mCsv">📊 Exportar planilha (CSV/Excel)</button>
+    <button type="button" id="mPrint">🖨️ Imprimir / salvar relatório</button>
+    <button type="button" id="mBackup">💾 Fazer backup (com fotos)</button>
+    <button type="button" id="mRestore">📥 Restaurar backup</button>
+    <button type="button" id="mAlerts">🔔 Ativar alertas (shelf ≤ 25%)</button>
+    <button type="button" id="mExample">🧪 Carregar exemplo</button>
+  </nav>
+</header>
+
+<main>
+  <section class="stats">
+    <div class="stat"><b id="stTotal">0</b><span>Posições</span></div>
+    <div class="stat crit"><b id="stCrit">0</b><span>Shelf ≤25%</span></div>
+    <div class="stat warn"><b id="stLow">0</b><span>Shelf ≤50%</span></div>
+    <div class="stat crit"><b id="stExp">0</b><span>Vencidos</span></div>
+  </section>
+
+  <div class="alertbanner" id="alertBanner"></div>
+
+  <div class="searchbar">
+    <input id="search" type="search" placeholder="Buscar posição, material, lote, UD…" autocomplete="off">
+    <select id="sort" aria-label="Ordenar">
+      <option value="shelf">Menor shelf</option>
+      <option value="validade">Validade</option>
+      <option value="posicao">Posição</option>
+      <option value="recente">Mais recentes</option>
+    </select>
+  </div>
+
+  <div class="chips" id="chips">
+    <button class="chip on" data-f="todos" type="button">Todos</button>
+    <button class="chip" data-f="critico" type="button">🔴 Shelf ≤ 25%</button>
+    <button class="chip" data-f="baixo" type="button">🟠 Shelf ≤ 50%</button>
+    <button class="chip" data-f="vencido" type="button">⛔ Vencidos</button>
+    <button class="chip" data-f="vence30" type="button">📅 Vence em 30 dias</button>
+    <button class="chip" data-f="pendente" type="button">⏳ Pendentes</button>
+    <button class="chip" data-f="conferido" type="button">✅ Conferidos</button>
+    <button class="chip" data-f="retirado" type="button">📦 Retirados</button>
+  </div>
+
+  <section id="list"></section>
+  <p class="version">Shelf Baixo v1.1 · funciona offline · os dados ficam salvos neste aparelho</p>
+</main>
+
+<button class="fab" id="addBtn" type="button">＋ Nova posição</button>
+
+<div class="sheet" id="sheet">
+  <div class="panel">
+    <h2 id="formTitle">Nova posição</h2>
+    <div class="sub">Todos os campos são editáveis. Toque em Salvar para gravar no aparelho.</div>
+
+    <label for="fPosicao">Posição *</label>
+    <input id="fPosicao" type="text" placeholder="Ex.: F41  A3  C1" autocomplete="off" style="text-transform:uppercase">
+
+    <div class="grid2">
+      <div>
+        <label for="fMaterial">Material</label>
+        <input id="fMaterial" type="text" inputmode="numeric" placeholder="Ex.: 1000153" autocomplete="off">
+      </div>
+      <div>
+        <label for="fLote">Lote</label>
+        <input id="fLote" type="text" placeholder="Ex.: 00679" autocomplete="off">
+      </div>
+    </div>
+
+    <label for="fDescricao">Descrição do material (opcional)</label>
+    <input id="fDescricao" type="text" placeholder="Ex.: Queijo mussarela fatiado 500g" autocomplete="off">
+
+    <div class="grid2">
+      <div>
+        <label for="fFabricacao">Fabricação</label>
+        <input id="fFabricacao" type="date">
+      </div>
+      <div>
+        <label for="fValidade">Validade</label>
+        <input id="fValidade" type="date">
+      </div>
+    </div>
+
+    <label for="fShelfRange">Shelf life restante</label>
+    <div class="shelfctl">
+      <input id="fShelfRange" type="range" min="0" max="100" step="1" value="50">
+      <div class="numwrap"><input id="fShelf" type="number" min="0" max="100" step="1" value="50"><b>%</b></div>
+    </div>
+    <div class="hint" id="shelfHint">Informe fabricação e validade para calcular automaticamente, ou ajuste o shelf manualmente.</div>
+
+    <div class="grid2">
+      <div>
+        <label for="fUd">UD</label>
+        <input id="fUd" type="text" inputmode="numeric" placeholder="Nº da UD" autocomplete="off">
+      </div>
+      <div>
+        <label for="fStatus">Status</label>
+        <select id="fStatus">
+          <option value="pendente">⏳ Pendente</option>
+          <option value="conferido">✅ Conferido</option>
+          <option value="retirado">📦 Retirado</option>
+        </select>
+      </div>
+    </div>
+
+    <label>Foto da posição com o palete</label>
+    <div class="photos" id="formPhotos"></div>
+    <div class="btnrow">
+      <button class="btn orange" id="camBtn" type="button">📷 Tirar foto</button>
+      <button class="btn" id="galBtn" type="button">🖼️ Da galeria</button>
+    </div>
+    <input id="camInput" type="file" accept="image/*" capture="environment" hidden>
+    <input id="galInput" type="file" accept="image/*" multiple hidden>
+
+    <label for="fObs">Observações</label>
+    <textarea id="fObs" placeholder="Ex.: palete avariado, aguardando retirada, conferir com o SAP…"></textarea>
+
+    <div class="btnrow">
+      <button class="btn" id="cancelBtn" type="button">Cancelar</button>
+      <button class="btn primary" id="saveBtn" type="button">💾 Salvar</button>
+    </div>
+    <div class="btnrow" id="editActions" style="display:none">
+      <button class="btn" id="dupBtn" type="button">⧉ Duplicar</button>
+      <button class="btn danger" id="delBtn" type="button">🗑️ Excluir</button>
+    </div>
+  </div>
+</div>
+
+<div class="viewer" id="viewer">
+  <img id="viewerImg" alt="Foto da posição">
+  <button type="button" id="viewerClose">Fechar</button>
+</div>
+
+<input id="restoreInput" type="file" accept="application/json,.json" hidden>
+<div class="toast" id="toast"></div>
+<div id="printArea"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

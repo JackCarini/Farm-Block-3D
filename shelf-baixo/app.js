@@ -1,0 +1,647 @@
+"use strict";
+/* Shelf Baixo — controle de posições com shelf baixo. 100% offline (IndexedDB). */
+
+const DB_NAME = "shelf-baixo";
+const STORE = "posicoes";
+let db = null;
+let useLocal = false; // reserva: arquivo aberto direto no celular, sem IndexedDB
+let records = [];
+let filter = "todos";
+let editingId = null;
+let formPhotos = []; // {id, blob, url}
+let listUrls = [];
+let installPrompt = null;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(t._h);
+  t._h = setTimeout(() => (t.style.display = "none"), 3200);
+}
+
+/* ---------- IndexedDB ---------- */
+function openDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: "id" });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+function tx(mode) {
+  return db.transaction(STORE, mode).objectStore(STORE);
+}
+const LOCAL_KEY = "shelf-baixo-registros";
+async function localAll() {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]"); } catch { list = []; }
+  for (const r of list) {
+    const photos = [];
+    for (const p of r.photos || []) {
+      if (p.data) photos.push({ id: p.id || uid(), blob: await (await fetch(p.data)).blob() });
+    }
+    r.photos = photos;
+  }
+  return list;
+}
+async function localSaveAll(list) {
+  const out = [];
+  for (const r of list) {
+    const photos = [];
+    for (const p of r.photos || []) if (p.blob) photos.push({ id: p.id, data: await blobToDataUrl(p.blob) });
+    out.push({ ...r, photos });
+  }
+  localStorage.setItem(LOCAL_KEY, JSON.stringify(out));
+}
+async function dbAll() {
+  if (useLocal) return localAll();
+  return new Promise((resolve, reject) => {
+    const req = tx("readonly").getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function dbPut(rec) {
+  if (useLocal) {
+    const list = records.filter((r) => r.id !== rec.id);
+    list.push(rec);
+    await localSaveAll(list);
+    return;
+  }
+  return new Promise((resolve, reject) => {
+    const req = tx("readwrite").put(rec);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+async function dbDelete(id) {
+  if (useLocal) {
+    await localSaveAll(records.filter((r) => r.id !== id));
+    return;
+  }
+  return new Promise((resolve, reject) => {
+    const req = tx("readwrite").delete(id);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/* ---------- Datas / shelf ---------- */
+function parseDate(v) {
+  if (!v) return null;
+  const [y, m, d] = v.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d);
+}
+function fmtDate(v) {
+  const d = parseDate(v);
+  if (!d) return "—";
+  return d.toLocaleDateString("pt-BR");
+}
+function daysTo(v) {
+  const d = parseDate(v);
+  if (!d) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((d - today) / 86400000);
+}
+function calcShelf(fab, val) {
+  const f = parseDate(fab), v = parseDate(val);
+  if (!f || !v || v <= f) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const pct = ((v - today) / (v - f)) * 100;
+  return Math.max(0, Math.min(100, Math.round(pct)));
+}
+function shelfColor(s) {
+  if (s <= 25) return "var(--red)";
+  if (s <= 50) return "var(--orange)";
+  if (s <= 75) return "var(--amber)";
+  return "var(--green)";
+}
+function diasLabel(v) {
+  const d = daysTo(v);
+  if (d === null) return "";
+  if (d < 0) return `<span class="dias vencido">⛔ vencido há ${-d} dia${d === -1 ? "" : "s"}</span>`;
+  if (d === 0) return `<span class="dias vencido">⛔ vence hoje</span>`;
+  if (d <= 30) return `<span class="dias perto">⚠️ vence em ${d} dia${d === 1 ? "" : "s"}</span>`;
+  return `<span class="dias ok">vence em ${d} dias</span>`;
+}
+
+/* ---------- Lista ---------- */
+function visibleRecords() {
+  const q = $("search").value.trim().toLowerCase();
+  let out = records.filter((r) => {
+    if (filter === "critico" && !(r.shelf <= 25 && r.status !== "retirado")) return false;
+    if (filter === "baixo" && !(r.shelf <= 50 && r.status !== "retirado")) return false;
+    if (filter === "vencido" && !(daysTo(r.validade) !== null && daysTo(r.validade) < 0 && r.status !== "retirado")) return false;
+    if (filter === "vence30") { const d = daysTo(r.validade); if (!(d !== null && d >= 0 && d <= 30 && r.status !== "retirado")) return false; }
+    if (["pendente", "conferido", "retirado"].includes(filter) && r.status !== filter) return false;
+    if (q) {
+      const hay = [r.posicao, r.material, r.lote, r.ud, r.descricao].join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  const sort = $("sort").value;
+  out.sort((a, b) => {
+    if (sort === "shelf") return a.shelf - b.shelf || String(a.posicao).localeCompare(String(b.posicao));
+    if (sort === "validade") return String(a.validade || "9999").localeCompare(String(b.validade || "9999"));
+    if (sort === "posicao") return String(a.posicao).localeCompare(String(b.posicao), "pt-BR", { numeric: true });
+    return (b.updatedAt || 0) - (a.updatedAt || 0);
+  });
+  return out;
+}
+
+function renderStats() {
+  const active = records.filter((r) => r.status !== "retirado");
+  $("stTotal").textContent = active.length;
+  $("stCrit").textContent = active.filter((r) => r.shelf <= 25).length;
+  $("stLow").textContent = active.filter((r) => r.shelf <= 50).length;
+  $("stExp").textContent = active.filter((r) => daysTo(r.validade) !== null && daysTo(r.validade) < 0).length;
+}
+
+function statusTag(r) {
+  if (r.example) return `<span class="tag ex">EXEMPLO</span>`;
+  if (r.status === "conferido") return `<span class="tag ok">✅ Conferido</span>`;
+  if (r.status === "retirado") return `<span class="tag ret">📦 Retirado</span>`;
+  return `<span class="tag">⏳ Pendente</span>`;
+}
+
+function render() {
+  renderStats();
+  listUrls.forEach((u) => URL.revokeObjectURL(u));
+  listUrls = [];
+  const list = $("list");
+  const items = visibleRecords();
+  if (!items.length) {
+    list.innerHTML = `<div class="empty-state">Nenhuma posição aqui.<br>Toque em <b>＋ Nova posição</b> para cadastrar<br>a primeira posição com shelf baixo.</div>`;
+    return;
+  }
+  list.innerHTML = items.map((r) => {
+    let thumb;
+    if (r.photos && r.photos.length && r.photos[0].blob) {
+      const url = URL.createObjectURL(r.photos[0].blob);
+      listUrls.push(url);
+      thumb = `<img class="thumb" src="${url}" alt="Foto da posição ${esc(r.posicao)}" data-photo="${r.id}">`;
+    } else {
+      thumb = `<div class="thumb empty">📦</div>`;
+    }
+    const meta = [
+      r.material ? `Material <b>${esc(r.material)}</b>` : "",
+      r.lote ? `Lote <b>${esc(r.lote)}</b>` : "",
+      r.descricao ? esc(r.descricao) : "",
+    ].filter(Boolean).join(" · ");
+    return `<article class="card ${r.status === "retirado" ? "retirado" : ""}" data-id="${r.id}">
+      ${thumb}
+      <div class="body">
+        <div class="pos">${esc(r.posicao)} ${statusTag(r)}</div>
+        ${meta ? `<div class="meta">${meta}</div>` : ""}
+        <div class="meta">Validade <b>${fmtDate(r.validade)}</b> ${diasLabel(r.validade)}${r.ud ? ` · UD <b>${esc(r.ud)}</b>` : ""}</div>
+        <div class="shelfrow">
+          <div class="bar"><i style="width:${r.shelf}%;background:${shelfColor(r.shelf)}"></i></div>
+          <div class="shelfnum" style="color:${shelfColor(r.shelf)}">shelf ${r.shelf}%</div>
+        </div>
+      </div>
+    </article>`;
+  }).join("");
+
+  list.querySelectorAll(".card").forEach((card) => {
+    card.addEventListener("click", (e) => {
+      const img = e.target.closest("[data-photo]");
+      if (img) {
+        e.stopPropagation();
+        openViewer(img.src);
+        return;
+      }
+      openForm(card.dataset.id);
+    });
+  });
+}
+
+async function reload() {
+  records = await dbAll();
+  render();
+}
+
+/* ---------- Formulário ---------- */
+function setShelf(v, fromCalc) {
+  const n = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+  $("fShelf").value = n;
+  $("fShelfRange").value = n;
+  $("fShelf").style.color = shelfColor(n);
+  if (!fromCalc) updateShelfHint();
+}
+function updateShelfHint() {
+  const calc = calcShelf($("fFabricacao").value, $("fValidade").value);
+  const d = daysTo($("fValidade").value);
+  let txt = "Informe fabricação e validade para calcular automaticamente, ou ajuste o shelf manualmente.";
+  if (calc !== null) txt = `Calculado pelas datas: shelf de ${calc}%. Você pode ajustar manualmente se precisar.`;
+  if (d !== null) txt += d < 0 ? ` Validade vencida há ${-d} dia(s).` : ` Faltam ${d} dia(s) para vencer.`;
+  $("shelfHint").textContent = txt;
+}
+function maybeAutoShelf() {
+  const calc = calcShelf($("fFabricacao").value, $("fValidade").value);
+  if (calc !== null) setShelf(calc, true);
+  updateShelfHint();
+}
+
+function renderFormPhotos() {
+  $("formPhotos").innerHTML = formPhotos.map((p) =>
+    `<div class="ph"><img src="${p.url}" alt="Foto da posição" data-view="${p.id}"><button type="button" data-remove="${p.id}" aria-label="Remover foto">✕</button></div>`
+  ).join("");
+  $("formPhotos").querySelectorAll("[data-remove]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const p = formPhotos.find((x) => x.id === b.dataset.remove);
+      if (p) URL.revokeObjectURL(p.url);
+      formPhotos = formPhotos.filter((x) => x.id !== b.dataset.remove);
+      renderFormPhotos();
+    })
+  );
+  $("formPhotos").querySelectorAll("[data-view]").forEach((img) =>
+    img.addEventListener("click", () => openViewer(img.src))
+  );
+}
+
+function openForm(id) {
+  editingId = id || null;
+  const r = id ? records.find((x) => x.id === id) : null;
+  $("formTitle").textContent = r ? `Editar — ${r.posicao}` : "Nova posição";
+  $("fPosicao").value = r?.posicao || "";
+  $("fMaterial").value = r?.material || "";
+  $("fLote").value = r?.lote || "";
+  $("fDescricao").value = r?.descricao || "";
+  $("fFabricacao").value = r?.fabricacao || "";
+  $("fValidade").value = r?.validade || "";
+  $("fUd").value = r?.ud || "";
+  $("fStatus").value = r?.status || "pendente";
+  $("fObs").value = r?.obs || "";
+  setShelf(r ? r.shelf : 50, true);
+  updateShelfHint();
+  formPhotos.forEach((p) => URL.revokeObjectURL(p.url));
+  formPhotos = (r?.photos || []).filter((p) => p.blob).map((p) => ({ id: p.id || uid(), blob: p.blob, url: URL.createObjectURL(p.blob) }));
+  renderFormPhotos();
+  $("editActions").style.display = r ? "flex" : "none";
+  $("sheet").classList.add("open");
+  document.body.style.overflow = "hidden";
+  if (!r) setTimeout(() => $("fPosicao").focus(), 150);
+}
+function closeForm() {
+  $("sheet").classList.remove("open");
+  document.body.style.overflow = "";
+  formPhotos.forEach((p) => URL.revokeObjectURL(p.url));
+  formPhotos = [];
+  editingId = null;
+}
+
+async function saveForm() {
+  const posicao = $("fPosicao").value.trim().toUpperCase().replace(/\s+/g, " ");
+  if (!posicao) { toast("Informe a posição (ex.: F41 A3 C1)"); $("fPosicao").focus(); return; }
+  const ud = $("fUd").value.trim();
+  const dup = records.find((r) => r.id !== editingId && r.posicao === posicao && ud && r.ud === ud && r.status !== "retirado");
+  if (dup && !confirm(`Já existe a posição ${posicao} com a UD ${ud}. Salvar mesmo assim?`)) return;
+
+  const now = Date.now();
+  const old = editingId ? records.find((r) => r.id === editingId) : null;
+  const rec = {
+    id: editingId || uid(),
+    posicao,
+    material: $("fMaterial").value.trim(),
+    lote: $("fLote").value.trim(),
+    descricao: $("fDescricao").value.trim(),
+    fabricacao: $("fFabricacao").value,
+    validade: $("fValidade").value,
+    shelf: Math.max(0, Math.min(100, Math.round(Number($("fShelf").value) || 0))),
+    ud,
+    status: $("fStatus").value,
+    obs: $("fObs").value.trim(),
+    photos: formPhotos.map((p) => ({ id: p.id, blob: p.blob })),
+    alerted25: Math.round(Number($("fShelf").value) || 0) > ALERT_LIMIT ? false : (old?.alerted25 || false),
+    example: false,
+    createdAt: old?.createdAt || now,
+    updatedAt: now,
+  };
+  await dbPut(rec);
+  closeForm();
+  await reload();
+  toast(`✅ ${posicao} salvo`);
+  checkShelfAlerts(false);
+}
+
+/* ---------- Fotos ---------- */
+async function compressImage(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const max = 1600;
+    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", 0.82));
+    return blob || file;
+  } catch {
+    return file;
+  }
+}
+async function addPhotos(fileList) {
+  const files = [...fileList].filter((f) => f.type.startsWith("image/"));
+  if (!files.length) return;
+  toast("Processando foto…");
+  for (const f of files) {
+    const blob = await compressImage(f);
+    formPhotos.push({ id: uid(), blob, url: URL.createObjectURL(blob) });
+  }
+  renderFormPhotos();
+  toast(`📷 ${files.length} foto(s) adicionada(s)`);
+}
+function openViewer(src) {
+  $("viewerImg").src = src;
+  $("viewer").classList.add("open");
+}
+
+/* ---------- Exportar / backup ---------- */
+function download(name, blob) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function stamp() {
+  const d = new Date();
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+}
+function exportCsv() {
+  const rows = [["Posição", "Material", "Descrição", "Lote", "Fabricação", "Validade", "Dias p/ vencer", "Shelf %", "UD", "Status", "Observações", "Fotos"]];
+  visibleRecords().forEach((r) => rows.push([
+    r.posicao, r.material, r.descricao, r.lote, fmtDate(r.fabricacao), fmtDate(r.validade),
+    daysTo(r.validade) ?? "", r.shelf, r.ud, r.status, r.obs, (r.photos || []).length,
+  ]));
+  const csv = "﻿" + rows.map((row) => row.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  download(`shelf-baixo-${stamp()}.csv`, new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  toast("📊 Planilha exportada");
+}
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(fr.result);
+    fr.onerror = reject;
+    fr.readAsDataURL(blob);
+  });
+}
+async function exportBackup() {
+  const out = [];
+  for (const r of records) {
+    const photos = [];
+    for (const p of r.photos || []) if (p.blob) photos.push({ id: p.id, data: await blobToDataUrl(p.blob) });
+    out.push({ ...r, photos });
+  }
+  download(`shelf-baixo-backup-${stamp()}.json`,
+    new Blob([JSON.stringify({ app: "shelf-baixo", version: 1, exportedAt: new Date().toISOString(), records: out })], { type: "application/json" }));
+  toast("💾 Backup gerado (guarde o arquivo)");
+}
+async function importBackup(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    const list = Array.isArray(data) ? data : data.records;
+    if (!Array.isArray(list)) throw new Error("formato");
+    if (!confirm(`Restaurar ${list.length} posição(ões) do backup? Registros com o mesmo código serão substituídos.`)) return;
+    for (const r of list) {
+      const photos = [];
+      for (const p of r.photos || []) {
+        if (p.data) photos.push({ id: p.id || uid(), blob: await (await fetch(p.data)).blob() });
+      }
+      await dbPut({ ...r, id: r.id || uid(), photos });
+    }
+    await reload();
+    toast("📥 Backup restaurado");
+  } catch {
+    toast("Arquivo de backup inválido");
+  }
+}
+function printReport() {
+  const items = visibleRecords();
+  $("printArea").innerHTML = `<h2>Shelf Baixo — posições (${new Date().toLocaleString("pt-BR")})</h2>
+    <table><thead><tr><th>Posição</th><th>Material</th><th>Lote</th><th>Validade</th><th>Shelf</th><th>UD</th><th>Status</th></tr></thead>
+    <tbody>${items.map((r) => `<tr><td>${esc(r.posicao)}</td><td>${esc(r.material)}</td><td>${esc(r.lote)}</td><td>${fmtDate(r.validade)}</td><td>${r.shelf}%</td><td>${esc(r.ud)}</td><td>${esc(r.status)}</td></tr>`).join("")}</tbody></table>`;
+  window.print();
+}
+
+/* ---------- Exemplo ---------- */
+async function addExample() {
+  const val = new Date(); val.setDate(val.getDate() + 45);
+  const fab = new Date(); fab.setDate(fab.getDate() - 45);
+  const iso = (d) => d.toISOString().slice(0, 10);
+  await dbPut({
+    id: uid(), posicao: "F41 A3 C1", material: "1000153", lote: "00679", descricao: "",
+    fabricacao: iso(fab), validade: iso(val), shelf: 50, ud: "", status: "pendente",
+    obs: "Registro de exemplo — edite ou exclua.", photos: [], example: true,
+    createdAt: Date.now(), updatedAt: Date.now(),
+  });
+  await reload();
+  toast("Exemplo carregado: F41 A3 C1");
+}
+
+/* ---------- Alerta shelf ≤ 25% (barra de notificações) ---------- */
+const ALERT_LIMIT = 25;
+
+async function showSystemNotification(title, body, tag) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return false;
+  const opts = { body, tag, icon: "icons/icon-192.png", badge: "icons/icon-192.png", vibrate: [200, 100, 200], renotify: true };
+  try {
+    if ("serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification(title, opts);
+      return true;
+    }
+  } catch { /* tenta o caminho direto */ }
+  try { new Notification(title, opts); return true; } catch { return false; }
+}
+
+/* Recalcula o shelf pelas datas (o tempo passa e o shelf cai sozinho). */
+async function refreshShelfByDates() {
+  let changed = false;
+  for (const r of records) {
+    const calc = calcShelf(r.fabricacao, r.validade);
+    if (calc !== null && calc !== r.shelf) { r.shelf = calc; changed = true; }
+    if (r.shelf > ALERT_LIMIT && r.alerted25) { r.alerted25 = false; changed = true; }
+  }
+  if (changed) for (const r of records) await dbPut(r);
+  return changed;
+}
+
+async function checkShelfAlerts(announce) {
+  await refreshShelfByDates();
+  const critical = records.filter((r) => r.status !== "retirado" && r.shelf <= ALERT_LIMIT);
+  renderAlertBanner(critical);
+  const fresh = critical.filter((r) => !r.alerted25);
+  for (const r of fresh) {
+    const body = [
+      r.material ? `Material ${r.material}` : "",
+      r.lote ? `Lote ${r.lote}` : "",
+      `Shelf ${r.shelf}%`,
+      r.validade ? `Validade ${fmtDate(r.validade)}` : "",
+    ].filter(Boolean).join(" · ");
+    const sent = await showSystemNotification(`🔴 Shelf baixo: ${r.posicao}`, body, `shelf-${r.id}`);
+    if (sent) { r.alerted25 = true; await dbPut(r); }
+  }
+  if (announce && critical.length) {
+    toast(`🔴 ${critical.length} posição(ões) com shelf ≤ ${ALERT_LIMIT}%`);
+  }
+  render();
+  return critical;
+}
+
+function renderAlertBanner(critical) {
+  const banner = $("alertBanner");
+  const permitted = "Notification" in window && Notification.permission === "granted";
+  if (critical.length && !permitted) {
+    banner.innerHTML = `🔴 <b>${critical.length} posição(ões) com shelf ≤ ${ALERT_LIMIT}%.</b> Ative as notificações para receber o alerta na barra do celular quando uma posição chegar a ${ALERT_LIMIT}%.
+      <button type="button" id="bannerAlerts">🔔 Ativar notificações</button>`;
+    banner.classList.add("show");
+    $("bannerAlerts").addEventListener("click", enableAlerts);
+  } else if (!permitted && "Notification" in window && Notification.permission === "default") {
+    banner.innerHTML = `🔔 Quer receber um alerta na barra de notificações quando o shelf chegar a ${ALERT_LIMIT}%?
+      <button type="button" id="bannerAlerts">Ativar alertas de shelf</button>`;
+    banner.classList.add("show");
+    $("bannerAlerts").addEventListener("click", enableAlerts);
+  } else {
+    banner.classList.remove("show");
+    banner.innerHTML = "";
+  }
+}
+
+async function enableAlerts() {
+  if (!("Notification" in window)) {
+    toast("Este navegador não suporta notificações — instale o app pelo Chrome");
+    return;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") {
+    toast("Notificações bloqueadas — libere nas configurações do Chrome/app");
+    renderAlertBanner(records.filter((r) => r.status !== "retirado" && r.shelf <= ALERT_LIMIT));
+    return;
+  }
+  // Verificação periódica em segundo plano (app instalado no Chrome Android).
+  try {
+    if ("serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      if ("periodicSync" in reg) {
+        await reg.periodicSync.register("shelf-check", { minInterval: 12 * 60 * 60 * 1000 });
+      }
+    }
+  } catch { /* sem suporte: a checagem roda ao abrir o app */ }
+  await showSystemNotification("🔔 Alertas do Shelf Baixo ativados",
+    `Você será avisado quando uma posição chegar a ${ALERT_LIMIT}% de shelf.`, "shelf-ativado");
+  toast("🔔 Alertas ativados");
+  await checkShelfAlerts(false);
+}
+
+/* ---------- Rede / instalação ---------- */
+function netStatus() {
+  const b = $("netBadge");
+  b.textContent = navigator.onLine ? "Online" : "Offline";
+  b.classList.toggle("off", !navigator.onLine);
+}
+window.addEventListener("online", netStatus);
+window.addEventListener("offline", netStatus);
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  $("installBtn").style.display = "block";
+});
+$("installBtn").addEventListener("click", async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  $("installBtn").style.display = "none";
+});
+
+/* ---------- Eventos ---------- */
+$("addBtn").addEventListener("click", () => openForm(null));
+$("cancelBtn").addEventListener("click", closeForm);
+$("saveBtn").addEventListener("click", saveForm);
+$("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) closeForm(); });
+$("delBtn").addEventListener("click", async () => {
+  const r = records.find((x) => x.id === editingId);
+  if (!r || !confirm(`Excluir a posição ${r.posicao}? As fotos dela também serão apagadas.`)) return;
+  await dbDelete(r.id);
+  closeForm();
+  await reload();
+  toast("🗑️ Posição excluída");
+});
+$("dupBtn").addEventListener("click", async () => {
+  const r = records.find((x) => x.id === editingId);
+  if (!r) return;
+  await dbPut({ ...r, id: uid(), example: false, createdAt: Date.now(), updatedAt: Date.now() });
+  closeForm();
+  await reload();
+  toast("⧉ Posição duplicada — edite a cópia");
+});
+$("fShelfRange").addEventListener("input", (e) => setShelf(e.target.value));
+$("fShelf").addEventListener("input", (e) => setShelf(e.target.value));
+$("fFabricacao").addEventListener("change", maybeAutoShelf);
+$("fValidade").addEventListener("change", maybeAutoShelf);
+$("camBtn").addEventListener("click", () => $("camInput").click());
+$("galBtn").addEventListener("click", () => $("galInput").click());
+$("camInput").addEventListener("change", (e) => { addPhotos(e.target.files); e.target.value = ""; });
+$("galInput").addEventListener("change", (e) => { addPhotos(e.target.files); e.target.value = ""; });
+$("viewerClose").addEventListener("click", () => $("viewer").classList.remove("open"));
+$("viewer").addEventListener("click", (e) => { if (e.target === $("viewer")) $("viewer").classList.remove("open"); });
+$("search").addEventListener("input", render);
+$("sort").addEventListener("change", render);
+$("chips").addEventListener("click", (e) => {
+  const chip = e.target.closest(".chip");
+  if (!chip) return;
+  document.querySelectorAll(".chip").forEach((c) => c.classList.remove("on"));
+  chip.classList.add("on");
+  filter = chip.dataset.f;
+  render();
+});
+$("menuBtn").addEventListener("click", (e) => { e.stopPropagation(); $("menu").classList.toggle("open"); });
+document.addEventListener("click", (e) => { if (!e.target.closest("#menu")) $("menu").classList.remove("open"); });
+const menuAction = (fn) => () => { $("menu").classList.remove("open"); fn(); };
+$("mCsv").addEventListener("click", menuAction(exportCsv));
+$("mPrint").addEventListener("click", menuAction(printReport));
+$("mBackup").addEventListener("click", menuAction(exportBackup));
+$("mRestore").addEventListener("click", menuAction(() => $("restoreInput").click()));
+$("mAlerts").addEventListener("click", menuAction(enableAlerts));
+$("mExample").addEventListener("click", menuAction(addExample));
+$("restoreInput").addEventListener("change", (e) => { if (e.target.files[0]) importBackup(e.target.files[0]); e.target.value = ""; });
+
+/* ---------- Início ---------- */
+(async function init() {
+  netStatus();
+  try {
+    db = await openDb();
+    records = await dbAll();
+  } catch {
+    useLocal = true;
+    try { records = await dbAll(); } catch { records = []; }
+  }
+  if (!records.length && !localStorage.getItem("shelf-baixo-iniciado")) {
+    localStorage.setItem("shelf-baixo-iniciado", "1");
+    await addExample();
+  } else {
+    render();
+  }
+  if ("serviceWorker" in navigator) {
+    try { await navigator.serviceWorker.register("sw.js"); } catch { /* segue sem cache */ }
+  }
+  await checkShelfAlerts(true);
+  setInterval(() => checkShelfAlerts(false), 30 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkShelfAlerts(false);
+  });
+})();
