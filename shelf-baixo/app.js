@@ -200,6 +200,8 @@ function render() {
       r.material ? `Material <b>${esc(r.material)}</b>` : "",
       r.lote ? `Lote <b>${esc(r.lote)}</b>` : "",
       r.descricao ? esc(r.descricao) : "",
+      r.quantidade ? `Qtd <b>${esc(r.quantidade)}</b>` : "",
+      r.caixas ? `Cx <b>${esc(r.caixas)}</b>` : "",
       r.por ? `por ${esc(r.por)}` : "",
     ].filter(Boolean).join(" · ");
     return `<article class="card ${r.status === "retirado" ? "retirado" : ""}" data-id="${r.id}">
@@ -284,6 +286,8 @@ function openForm(id) {
   $("fFabricacao").value = r?.fabricacao || "";
   $("fValidade").value = r?.validade || "";
   $("fUd").value = r?.ud || "";
+  $("fQuantidade").value = r?.quantidade || "";
+  $("fCaixas").value = r?.caixas || "";
   $("fStatus").value = r?.status || "pendente";
   $("fObs").value = r?.obs || "";
   setShelf(r ? r.shelf : 50, true);
@@ -292,6 +296,9 @@ function openForm(id) {
   formPhotos.forEach((p) => URL.revokeObjectURL(p.url));
   formPhotos = (r?.photos || []).filter((p) => p.blob).map((p) => ({ id: p.id || uid(), blob: p.blob, url: URL.createObjectURL(p.blob) }));
   renderFormPhotos();
+  $("ocrStatus").className = "ocr-status";
+  $("ocrStatus").innerHTML = "";
+  $("fPosicao").classList.remove("flash");
   $("editActions").style.display = r ? "flex" : "none";
   $("sheet").classList.add("open");
   document.body.style.overflow = "hidden";
@@ -324,6 +331,8 @@ async function saveForm() {
     validade: $("fValidade").value,
     shelf: Math.max(0, Math.min(100, Math.round(Number($("fShelf").value) || 0))),
     ud,
+    quantidade: $("fQuantidade").value.trim(),
+    caixas: $("fCaixas").value.trim(),
     status: $("fStatus").value,
     obs: $("fObs").value.trim(),
     photos: formPhotos.map((p) => ({ id: p.id, blob: p.blob })),
@@ -360,16 +369,16 @@ async function compressImage(file) {
     return file;
   }
 }
-async function addPhotos(fileList) {
+async function addPhotos(fileList, silent) {
   const files = [...fileList].filter((f) => f.type.startsWith("image/"));
   if (!files.length) return;
-  toast("Processando foto…");
+  if (!silent) toast("Processando foto…");
   for (const f of files) {
     const blob = await compressImage(f);
     formPhotos.push({ id: uid(), blob, url: URL.createObjectURL(blob) });
   }
   renderFormPhotos();
-  toast(`📷 ${files.length} foto(s) adicionada(s)`);
+  if (!silent) toast(`📷 ${files.length} foto(s) adicionada(s)`);
 }
 function openViewer(src) {
   $("viewerImg").src = src;
@@ -390,10 +399,10 @@ function stamp() {
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
 }
 function exportCsv() {
-  const rows = [["Posição", "Material", "Descrição", "Lote", "Fabricação", "Validade", "Dias p/ vencer", "Shelf %", "UD", "Status", "Observações", "Fotos"]];
+  const rows = [["Posição", "Material", "Descrição", "Lote", "Fabricação", "Validade", "Dias p/ vencer", "Shelf %", "UD", "Quantidade", "Caixas", "Status", "Observações", "Fotos"]];
   visibleRecords().forEach((r) => rows.push([
     r.posicao, r.material, r.descricao, r.lote, fmtDate(r.fabricacao), fmtDate(r.validade),
-    daysTo(r.validade) ?? "", r.shelf, r.ud, r.status, r.obs, (r.photos || []).length,
+    daysTo(r.validade) ?? "", r.shelf, r.ud, r.quantidade || "", r.caixas || "", r.status, r.obs, (r.photos || []).length,
   ]));
   const csv = "﻿" + rows.map((row) => row.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
   download(`shelf-baixo-${stamp()}.csv`, new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -440,8 +449,8 @@ async function importBackup(file) {
 function printReport() {
   const items = visibleRecords();
   $("printArea").innerHTML = `<h2>Shelf Baixo — posições (${new Date().toLocaleString("pt-BR")})</h2>
-    <table><thead><tr><th>Posição</th><th>Material</th><th>Lote</th><th>Validade</th><th>Shelf</th><th>UD</th><th>Status</th></tr></thead>
-    <tbody>${items.map((r) => `<tr><td>${esc(r.posicao)}</td><td>${esc(r.material)}</td><td>${esc(r.lote)}</td><td>${fmtDate(r.validade)}</td><td>${r.shelf}%</td><td>${esc(r.ud)}</td><td>${esc(r.status)}</td></tr>`).join("")}</tbody></table>`;
+    <table><thead><tr><th>Posição</th><th>Material</th><th>Lote</th><th>Validade</th><th>Shelf</th><th>UD</th><th>Qtd</th><th>Cx</th><th>Status</th></tr></thead>
+    <tbody>${items.map((r) => `<tr><td>${esc(r.posicao)}</td><td>${esc(r.material)}</td><td>${esc(r.lote)}</td><td>${fmtDate(r.validade)}</td><td>${r.shelf}%</td><td>${esc(r.ud)}</td><td>${esc(r.quantidade || "")}</td><td>${esc(r.caixas || "")}</td><td>${esc(r.status)}</td></tr>`).join("")}</tbody></table>`;
   window.print();
 }
 
@@ -775,6 +784,250 @@ $("installBtn").addEventListener("click", async () => {
   $("installBtn").style.display = "none";
 });
 
+/* ---------- Leitura de etiqueta (código de barras + OCR) ---------- */
+/* A etiqueta traz material/lote/fabricação/vencimento/UD; a POSIÇÃO não vem
+   nela (quando sai "FALTA END" é porque o palete foi gerado sem endereço) —
+   a posição a pessoa digita, é onde o palete foi guardado.
+   UD: BarcodeDetector nativo (QR/Code 128 contêm só o nº da UD, exato).
+   Restante: Tesseract.js (português) carregado SOB DEMANDA do CDN na
+   primeira leitura (~2,5 MB uma única vez; o service worker guarda em cache
+   e depois funciona offline). Nada é salvo automaticamente. */
+const OCR_CDN = "https://cdn.jsdelivr.net/npm";
+const OCR_SCRIPT = `${OCR_CDN}/tesseract.js@5.1.1/dist/tesseract.min.js`;
+let ocrWorkerPromise = null;
+let ocrBusy = false;
+
+function ocrStatus(html, warn) {
+  const el = $("ocrStatus");
+  el.innerHTML = html;
+  el.className = "ocr-status show" + (warn ? " warn" : "");
+}
+
+function loadOcrEngine(onProgress) {
+  if (!ocrWorkerPromise) {
+    ocrWorkerPromise = (async () => {
+      if (!window.Tesseract) {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = OCR_SCRIPT;
+          s.onload = resolve;
+          s.onerror = () => reject(new Error("sem-rede"));
+          document.head.appendChild(s);
+        });
+      }
+      return window.Tesseract.createWorker("por", 1, {
+        workerPath: `${OCR_CDN}/tesseract.js@5.1.1/dist/worker.min.js`,
+        corePath: `${OCR_CDN}/tesseract.js-core@5.1.1`,
+        langPath: `${OCR_CDN}/@tesseract.js-data/por/4.0.0_best_int`,
+        gzip: true,
+        logger: (m) => {
+          if (m.status === "recognizing text" && onProgress) onProgress(Math.round(m.progress * 100));
+        },
+      });
+    })();
+    ocrWorkerPromise.catch(() => { ocrWorkerPromise = null; });
+  }
+  return ocrWorkerPromise;
+}
+
+/* Foto → canvas girado + escala de cinza com contraste esticado (ajuda o OCR). */
+function labelCanvas(bmp, rotationDeg) {
+  const rot = ((rotationDeg % 360) + 360) % 360;
+  const swap = rot === 90 || rot === 270;
+  const maxSide = 2200;
+  const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+  const canvas = document.createElement("canvas");
+  canvas.width = swap ? h : w;
+  canvas.height = swap ? w : h;
+  const ctx = canvas.getContext("2d");
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate((rot * Math.PI) / 180);
+  ctx.drawImage(bmp, -w / 2, -h / 2, w, h);
+  const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const px = img.data;
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < px.length; i += 4) {
+    const g = Math.round(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]);
+    px[i] = px[i + 1] = px[i + 2] = g;
+    hist[g]++;
+  }
+  const total = canvas.width * canvas.height;
+  let lo = 0, hi = 255, acc = 0;
+  while (lo < 255 && acc < total * 0.01) acc += hist[lo++];
+  acc = 0;
+  while (hi > 0 && acc < total * 0.01) acc += hist[hi--];
+  if (hi > lo) {
+    const f = 255 / (hi - lo);
+    for (let i = 0; i < px.length; i += 4) {
+      const v = Math.max(0, Math.min(255, Math.round((px[i] - lo) * f)));
+      px[i] = px[i + 1] = px[i + 2] = v;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+/* UD exata pelo código de barras/QR (Chrome Android). */
+async function detectUdFromBarcode(bmp) {
+  if (!("BarcodeDetector" in window)) return "";
+  try {
+    const supported = await BarcodeDetector.getSupportedFormats();
+    const formats = ["qr_code", "code_128"].filter((f) => supported.includes(f));
+    if (!formats.length) return "";
+    const detector = new BarcodeDetector({ formats });
+    const sources = [bmp, labelCanvas(bmp, 90), labelCanvas(bmp, 270)];
+    for (const src of sources) {
+      const codes = await detector.detect(src).catch(() => []);
+      for (const c of codes) {
+        const digits = String(c.rawValue || "").replace(/\D/g, "");
+        if (digits.length >= 8 && digits.length <= 14) return digits;
+      }
+    }
+  } catch { /* sem suporte: o OCR tenta */ }
+  return "";
+}
+
+/* ----- Parser do texto da etiqueta (tolerante a erros típicos de OCR) ----- */
+function fixDigits(s) {
+  return String(s || "")
+    .replace(/[OoQqDd]/g, "0")
+    .replace(/[lI|!]/g, "1")
+    .replace(/[Ss]/g, "5")
+    .replace(/[Bb]/g, "8")
+    .replace(/[^0-9]/g, "");
+}
+function parseLabelText(text) {
+  const flat = String(text || "")
+    .normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .toUpperCase();
+  const out = { material: "", materialCorrigido: false, lote: "", fabricacao: "", validade: "", ud: "", quantidade: "", caixas: "", faltaEnd: /FALTA|ALTA\s*END/.test(flat) };
+
+  const mMat = flat.match(/MATERIAL[^0-9OIl|]{0,6}([0-9OIl|]{6,8})/);
+  if (mMat) out.material = fixDigits(mMat[1]).slice(0, 7);
+  if (out.material && !lookupMaterial(out.material)) {
+    // Corrige 1 dígito errado se houver um único código do catálogo a 1 de distância.
+    const near = Object.keys(catalog).filter((code) =>
+      code.length === out.material.length &&
+      [...code].filter((ch, i) => ch !== out.material[i]).length === 1);
+    if (near.length === 1) { out.material = near[0]; out.materialCorrigido = true; }
+  }
+  if (!out.material) {
+    const token = flat.match(/\b[12][0-9OIl|]{6}\b/g)?.map(fixDigits).find((c) => lookupMaterial(c));
+    if (token) out.material = token;
+  }
+
+  const mLote = flat.match(/LOTE[^0-9OIl|]{0,6}([0-9OIl|]{3,8})/);
+  if (mLote) out.lote = fixDigits(mLote[1]);
+
+  const dateAfter = (labelRe) => {
+    const m = flat.match(new RegExp(labelRe + "[^0-9OIl|]{0,6}([0-9OIl|]{2})\\s*[.\\/-]\\s*([0-9OIl|]{2})\\s*[.\\/-]\\s*([0-9OIl|]{4})"));
+    if (!m) return "";
+    const d = fixDigits(m[1]), mo = fixDigits(m[2]), y = fixDigits(m[3]);
+    if (Number(d) < 1 || Number(d) > 31 || Number(mo) < 1 || Number(mo) > 12) return "";
+    return `${y}-${mo}-${d}`;
+  };
+  out.fabricacao = dateAfter("FABRICA\\w*");
+  out.validade = dateAfter("(?:VENCIMENTO|VALIDADE)");
+
+  const qtyAfter = (labelRe) => {
+    const m = flat.match(new RegExp(labelRe + "[^0-9OIl|]{0,10}([0-9OIl|][0-9OIl|.,]*)"));
+    if (!m) return "";
+    return m[1].replace(/[OIl|]/g, (c) => ({ O: "0", I: "1", l: "1", "|": "1" }[c])).replace(/[.,]+$/, "");
+  };
+  out.quantidade = qtyAfter("[QO0I]?TDE\\s*UN\\s*PALLE?T");
+  out.caixas = qtyAfter("[QO0I]?TDE\\s*CX\\s*PALLE?T");
+
+  const mUd = flat.match(/\bUD\b[^0-9OIl|SB]{0,6}([0-9OIl|SB]{8,12})/);
+  if (mUd) out.ud = fixDigits(mUd[1]);
+  if (out.ud.length !== 10) {
+    const token = flat.match(/\b[0-9OIl|SB]{10}\b/g)?.map(fixDigits).find((c) => c.length === 10 && c !== out.material);
+    if (token) out.ud = token;
+    else if (out.ud.length < 8 || out.ud.length > 12) out.ud = "";
+  }
+  return out;
+}
+function labelScore(p) {
+  return [p.material, p.lote, p.fabricacao, p.validade].filter(Boolean).length;
+}
+
+async function readLabel(file) {
+  if (ocrBusy) return;
+  ocrBusy = true;
+  $("labelBtn").disabled = true;
+  $("labelGalBtn").disabled = true;
+  try {
+    ocrStatus("📷 Lendo etiqueta…");
+    const bmp = await createImageBitmap(file);
+
+    const udBarcode = await detectUdFromBarcode(bmp);
+
+    let worker;
+    try {
+      worker = await loadOcrEngine((pct) => ocrStatus(`📷 Lendo etiqueta… ${pct}%`));
+    } catch {
+      if (udBarcode) {
+        applyLabelResult({ material: "", lote: "", fabricacao: "", validade: "", ud: udBarcode, quantidade: "", caixas: "", faltaEnd: false }, file, true);
+      } else {
+        ocrStatus("⚠️ A <b>primeira leitura precisa de internet</b> pra baixar o leitor de etiqueta (uma vez só, depois funciona offline). Conecte e tente de novo — ou preencha os campos na mão.", true);
+      }
+      return;
+    }
+
+    let best = null;
+    for (const rot of [0, 90, 270]) {
+      ocrStatus(rot === 0 ? "📷 Lendo etiqueta…" : "📷 Lendo etiqueta… (girando a foto)");
+      const { data } = await worker.recognize(labelCanvas(bmp, rot));
+      const parsed = parseLabelText(data.text);
+      if (!best || labelScore(parsed) > labelScore(best)) best = parsed;
+      if (labelScore(best) >= 4) break;
+    }
+    if (udBarcode) best.ud = udBarcode; // código de barras é exato, vence o OCR
+    applyLabelResult(best, file, false);
+  } catch {
+    ocrStatus("⚠️ Não consegui ler essa foto. Tente de novo, mais de perto e com a etiqueta inteira no quadro — ou preencha na mão.", true);
+  } finally {
+    ocrBusy = false;
+    $("labelBtn").disabled = false;
+    $("labelGalBtn").disabled = false;
+  }
+}
+
+async function applyLabelResult(p, file, onlyUd) {
+  const found = [];
+  if (p.material) { $("fMaterial").value = p.material; onMaterialInput(); found.push(`material <b>${esc(p.material)}</b>${p.materialCorrigido ? " (corrigido pelo catálogo)" : ""}`); }
+  if (p.lote) { $("fLote").value = p.lote; found.push(`lote <b>${esc(p.lote)}</b>`); }
+  if (p.fabricacao) { $("fFabricacao").value = p.fabricacao; found.push(`fab. <b>${fmtDate(p.fabricacao)}</b>`); }
+  if (p.validade) { $("fValidade").value = p.validade; found.push(`venc. <b>${fmtDate(p.validade)}</b>`); }
+  if (p.ud) { $("fUd").value = p.ud; found.push(`UD <b>${esc(p.ud)}</b>`); }
+  if (p.quantidade) { $("fQuantidade").value = p.quantidade; found.push(`qtd <b>${esc(p.quantidade)}</b>`); }
+  if (p.caixas) { $("fCaixas").value = p.caixas; found.push(`cx <b>${esc(p.caixas)}</b>`); }
+  maybeAutoShelf();
+  await addPhotos([file], true); // a foto da etiqueta fica anexada à posição
+
+  if (!found.length) {
+    ocrStatus("⚠️ Não reconheci os dados nessa foto. Tente de novo, mais de perto, com a etiqueta inteira e sem reflexo — ou preencha os campos na mão. A foto ficou anexada.", true);
+    return;
+  }
+  const faltaPosicao = !$("fPosicao").value.trim();
+  let msg = `✅ Etiqueta lida: ${found.join(" · ")}. Confira os campos antes de salvar. Foto anexada à posição.`;
+  if (onlyUd) msg += " (Só a UD por enquanto: a primeira leitura completa precisa de internet pra baixar o leitor.)";
+  if (faltaPosicao) {
+    msg += p.faltaEnd
+      ? "<br>⚠️ <b>Etiqueta sem endereço (FALTA END)</b> — agora <b>digite a posição</b> onde o palete foi guardado."
+      : "<br>👉 Agora <b>digite a posição</b> onde o palete foi guardado.";
+  }
+  ocrStatus(msg, faltaPosicao && p.faltaEnd);
+  toast("✅ Etiqueta lida — confira e salve");
+  if (faltaPosicao) {
+    const pos = $("fPosicao");
+    pos.classList.add("flash");
+    pos.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => pos.focus(), 350);
+    pos.addEventListener("input", () => pos.classList.remove("flash"), { once: true });
+  }
+}
+
 /* ---------- Eventos ---------- */
 $("addBtn").addEventListener("click", () => openForm(null));
 $("cancelBtn").addEventListener("click", closeForm);
@@ -803,6 +1056,24 @@ $("fShelfRange").addEventListener("input", (e) => setShelf(e.target.value));
 $("fShelf").addEventListener("input", (e) => setShelf(e.target.value));
 $("fFabricacao").addEventListener("change", maybeAutoShelf);
 $("fValidade").addEventListener("change", maybeAutoShelf);
+/* Ajuste rápido da quantidade conferida no físico (botões −/+). */
+function stepQty(id, delta) {
+  const el = $(id);
+  const raw = el.value.trim();
+  const sep = raw.includes(",") ? "," : ".";
+  const decimals = (raw.split(sep)[1] || "").replace(/\D/g, "").length;
+  const current = parseFloat(raw.replace(/\s/g, "").replace(",", ".")) || 0;
+  const next = Math.max(0, current + delta);
+  el.value = next.toFixed(decimals).replace(".", sep);
+}
+$("qMinus").addEventListener("click", () => stepQty("fQuantidade", -1));
+$("qPlus").addEventListener("click", () => stepQty("fQuantidade", 1));
+$("cxMinus").addEventListener("click", () => stepQty("fCaixas", -1));
+$("cxPlus").addEventListener("click", () => stepQty("fCaixas", 1));
+$("labelBtn").addEventListener("click", () => $("labelCamInput").click());
+$("labelGalBtn").addEventListener("click", () => $("labelGalInput").click());
+$("labelCamInput").addEventListener("change", (e) => { if (e.target.files[0]) readLabel(e.target.files[0]); e.target.value = ""; });
+$("labelGalInput").addEventListener("change", (e) => { if (e.target.files[0]) readLabel(e.target.files[0]); e.target.value = ""; });
 $("camBtn").addEventListener("click", () => $("camInput").click());
 $("galBtn").addEventListener("click", () => $("galInput").click());
 $("camInput").addEventListener("change", (e) => { addPhotos(e.target.files); e.target.value = ""; });

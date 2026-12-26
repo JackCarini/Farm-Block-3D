@@ -1,5 +1,9 @@
 /* Shelf Baixo — service worker: app shell em cache para uso 100% offline. */
-const CACHE = "shelf-baixo-v4";
+const CACHE = "shelf-baixo-v5";
+/* Leitor de etiqueta (Tesseract.js via CDN, baixado sob demanda na primeira
+   leitura): cache próprio, sobrevive às atualizações do app para a leitura
+   continuar funcionando offline. */
+const OCR_CACHE = "shelf-baixo-ocr-v1";
 const ASSETS = [
   ".",
   "index.html",
@@ -18,13 +22,27 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== OCR_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  const reqUrl = new URL(event.request.url);
+  // Assets do leitor de etiqueta (CDN): cache-first, baixa uma vez só.
+  if (reqUrl.hostname === "cdn.jsdelivr.net" && reqUrl.pathname.includes("tesseract")) {
+    event.respondWith(
+      caches.open(OCR_CACHE).then(async (cache) => {
+        const cached = await cache.match(event.request);
+        if (cached) return cached;
+        const res = await fetch(event.request);
+        if (res && (res.ok || res.type === "opaque")) cache.put(event.request, res.clone());
+        return res;
+      })
+    );
+    return;
+  }
   event.respondWith(
     caches.match(event.request, { ignoreSearch: true }).then((cached) => {
       const network = fetch(event.request)
