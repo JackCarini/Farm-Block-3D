@@ -166,7 +166,6 @@ function visibleRecords() {
     if (filter === "vencido" && !(daysTo(r.validade) !== null && daysTo(r.validade) < 0 && normalizeStatus(r.status) !== "vendido")) return false;
     if (filter === "vence30") { const d = daysTo(r.validade); if (!(d !== null && d >= 0 && d <= 30 && normalizeStatus(r.status) !== "vendido")) return false; }
     if (["armazenado", "vendido"].includes(filter) && normalizeStatus(r.status) !== filter) return false;
-    if (filter === "status-vencido" && normalizeStatus(r.status) !== "vencido") return false;
     if (q) {
       const hay = [r.posicao, r.material, r.lote, r.ud, r.descricao].join(" ").toLowerCase();
       if (!hay.includes(q)) return false;
