@@ -140,6 +140,7 @@ function diasLabel(v) {
 function visibleRecords() {
   const q = $("search").value.trim().toLowerCase();
   let out = records.filter((r) => {
+    if (r.deleted) return false;
     if (filter === "critico" && !(r.shelf <= 25 && r.status !== "retirado")) return false;
     if (filter === "baixo" && !(r.shelf <= 50 && r.status !== "retirado")) return false;
     if (filter === "vencido" && !(daysTo(r.validade) !== null && daysTo(r.validade) < 0 && r.status !== "retirado")) return false;
@@ -162,7 +163,7 @@ function visibleRecords() {
 }
 
 function renderStats() {
-  const active = records.filter((r) => r.status !== "retirado");
+  const active = records.filter((r) => r.status !== "retirado" && !r.deleted);
   $("stTotal").textContent = active.length;
   $("stCrit").textContent = active.filter((r) => r.shelf <= 25).length;
   $("stLow").textContent = active.filter((r) => r.shelf <= 50).length;
@@ -199,6 +200,7 @@ function render() {
       r.material ? `Material <b>${esc(r.material)}</b>` : "",
       r.lote ? `Lote <b>${esc(r.lote)}</b>` : "",
       r.descricao ? esc(r.descricao) : "",
+      r.por ? `por ${esc(r.por)}` : "",
     ].filter(Boolean).join(" · ");
     return `<article class="card ${r.status === "retirado" ? "retirado" : ""}" data-id="${r.id}">
       ${thumb}
@@ -326,6 +328,9 @@ async function saveForm() {
     obs: $("fObs").value.trim(),
     photos: formPhotos.map((p) => ({ id: p.id, blob: p.blob })),
     alerted25: Math.round(Number($("fShelf").value) || 0) > ALERT_LIMIT ? false : (old?.alerted25 || false),
+    por: old?.por || appUser(),
+    deleted: false,
+    syncPending: true,
     example: false,
     createdAt: old?.createdAt || now,
     updatedAt: now,
@@ -336,6 +341,7 @@ async function saveForm() {
   await reload();
   toast(`✅ ${posicao} salvo`);
   checkShelfAlerts(false);
+  syncNow(false);
 }
 
 /* ---------- Fotos ---------- */
@@ -597,7 +603,7 @@ async function refreshShelfByDates() {
 
 async function checkShelfAlerts(announce) {
   await refreshShelfByDates();
-  const critical = records.filter((r) => r.status !== "retirado" && r.shelf <= ALERT_LIMIT);
+  const critical = records.filter((r) => r.status !== "retirado" && !r.deleted && r.shelf <= ALERT_LIMIT);
   renderAlertBanner(critical);
   const fresh = critical.filter((r) => !r.alerted25);
   for (const r of fresh) {
@@ -662,6 +668,92 @@ async function enableAlerts() {
   await checkShelfAlerts(false);
 }
 
+/* ---------- Sincronização entre aparelhos (Supabase) ---------- */
+/* Todos que instalam o app veem as mesmas posições. Sem login: a chave
+   abaixo é a publishable (pública por design); a tabela guarda só as
+   posições da equipe, sem preço nem dado sensível. */
+const SYNC = {
+  url: "https://bvmshumzmwvzarmhxzjh.supabase.co",
+  anonKey: "sb_publishable_YP6tMHgHKpO0b--mIABZEg_8X1TYpAk",
+  equipe: "tirol",
+  table: "shelf_posicoes",
+};
+let syncing = false;
+let lastSyncAt = Number(localStorage.getItem("shelf-baixo-ultimo-sync") || 0);
+
+function appUser() {
+  return localStorage.getItem("shelf-baixo-usuario") || "";
+}
+function setAppUser() {
+  const nome = prompt("Teu nome (aparece nas posições que tu cadastrar):", appUser());
+  if (nome === null) return;
+  localStorage.setItem("shelf-baixo-usuario", nome.trim());
+  toast(nome.trim() ? `👤 Nome salvo: ${nome.trim()}` : "Nome removido");
+}
+function syncHeaders(extra) {
+  return { apikey: SYNC.anonKey, Authorization: `Bearer ${SYNC.anonKey}`, "Content-Type": "application/json", ...(extra || {}) };
+}
+async function recordToRow(r) {
+  const photosData = [];
+  for (const p of r.photos || []) {
+    if (p.blob) {
+      const data = await blobToDataUrl(p.blob);
+      if (data.length < 900000) photosData.push({ id: p.id, data });
+    }
+  }
+  const { photos, syncPending, ...dados } = r;
+  return { id: r.id, equipe: SYNC.equipe, dados: { ...dados, photosData }, updated_at: r.updatedAt || Date.now(), deleted: !!r.deleted };
+}
+async function rowToRecord(row) {
+  const { photosData, ...dados } = row.dados || {};
+  const photos = [];
+  for (const p of photosData || []) {
+    try { photos.push({ id: p.id || uid(), blob: await (await fetch(p.data)).blob() }); } catch { /* foto inválida: ignora */ }
+  }
+  return { ...dados, id: row.id, photos, deleted: !!row.deleted, updatedAt: row.updated_at, syncPending: false, example: false };
+}
+async function syncNow(announce) {
+  if (syncing || !navigator.onLine) { if (announce && !navigator.onLine) toast("Sem internet — sincroniza quando voltar"); return; }
+  syncing = true;
+  try {
+    // 1) Baixa o que os outros cadastraram/alteraram.
+    const res = await fetch(`${SYNC.url}/rest/v1/${SYNC.table}?equipe=eq.${SYNC.equipe}&select=id,dados,updated_at,deleted`, { headers: syncHeaders() });
+    if (!res.ok) throw new Error(`sync ${res.status}`);
+    const remote = await res.json();
+    let changed = false;
+    for (const row of remote) {
+      const local = records.find((r) => r.id === row.id);
+      if (!local || (row.updated_at || 0) > (local.updatedAt || 0)) {
+        await dbPut(await rowToRecord(row));
+        changed = true;
+      }
+    }
+    if (changed) records = await dbAll();
+    // 2) Envia o que este aparelho cadastrou/alterou (inclusive exclusões).
+    const pending = records.filter((r) => !r.example && r.syncPending !== false);
+    if (pending.length) {
+      const rows = [];
+      for (const r of pending) rows.push(await recordToRow(r));
+      const up = await fetch(`${SYNC.url}/rest/v1/${SYNC.table}`, {
+        method: "POST",
+        headers: syncHeaders({ Prefer: "resolution=merge-duplicates" }),
+        body: JSON.stringify(rows),
+      });
+      if (!up.ok) throw new Error(`sync ${up.status}`);
+      for (const r of pending) { r.syncPending = false; await dbPut(r); }
+    }
+    lastSyncAt = Date.now();
+    localStorage.setItem("shelf-baixo-ultimo-sync", String(lastSyncAt));
+    records = await dbAll();
+    render();
+    if (announce) toast("🔄 Sincronizado — todo mundo vê as mesmas posições");
+  } catch {
+    if (announce) toast("Sincronização indisponível agora — tenta de novo com internet");
+  } finally {
+    syncing = false;
+  }
+}
+
 /* ---------- Rede / instalação ---------- */
 function netStatus() {
   const b = $("netBadge");
@@ -690,11 +782,12 @@ $("saveBtn").addEventListener("click", saveForm);
 $("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) closeForm(); });
 $("delBtn").addEventListener("click", async () => {
   const r = records.find((x) => x.id === editingId);
-  if (!r || !confirm(`Excluir a posição ${r.posicao}? As fotos dela também serão apagadas.`)) return;
-  await dbDelete(r.id);
+  if (!r || !confirm(`Excluir a posição ${r.posicao}? Ela sai pra todo mundo que usa o app.`)) return;
+  await dbPut({ ...r, photos: [], deleted: true, syncPending: true, updatedAt: Date.now() });
   closeForm();
   await reload();
   toast("🗑️ Posição excluída");
+  syncNow(false);
 });
 $("dupBtn").addEventListener("click", async () => {
   const r = records.find((x) => x.id === editingId);
@@ -733,6 +826,8 @@ $("mCsv").addEventListener("click", menuAction(exportCsv));
 $("mPrint").addEventListener("click", menuAction(printReport));
 $("mBackup").addEventListener("click", menuAction(exportBackup));
 $("mRestore").addEventListener("click", menuAction(() => $("restoreInput").click()));
+$("mSync").addEventListener("click", menuAction(() => syncNow(true)));
+$("mUser").addEventListener("click", menuAction(setAppUser));
 $("mCatalog").addEventListener("click", menuAction(() => $("catalogInput").click()));
 $("catalogInput").addEventListener("change", (e) => { if (e.target.files[0]) importCatalog(e.target.files[0]); e.target.value = ""; });
 $("mAlerts").addEventListener("click", menuAction(enableAlerts));
@@ -759,8 +854,11 @@ $("restoreInput").addEventListener("change", (e) => { if (e.target.files[0]) imp
     try { await navigator.serviceWorker.register("sw.js"); } catch { /* segue sem cache */ }
   }
   await checkShelfAlerts(true);
+  syncNow(false);
   setInterval(() => checkShelfAlerts(false), 30 * 60 * 1000);
+  setInterval(() => syncNow(false), 5 * 60 * 1000);
+  window.addEventListener("online", () => syncNow(false));
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") checkShelfAlerts(false);
+    if (document.visibilityState === "visible") { checkShelfAlerts(false); syncNow(false); }
   });
 })();
