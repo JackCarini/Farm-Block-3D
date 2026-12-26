@@ -1,5 +1,5 @@
 /* Shelf Baixo — service worker: app shell em cache para uso 100% offline. */
-const CACHE = "shelf-baixo-v2";
+const CACHE = "shelf-baixo-v3";
 const ASSETS = [
   ".",
   "index.html",
