@@ -286,6 +286,7 @@ function openForm(id) {
   $("fObs").value = r?.obs || "";
   setShelf(r ? r.shelf : 50, true);
   updateShelfHint();
+  $("materialHint").textContent = r && lookupMaterial(r.material) ? `✓ ${lookupMaterial(r.material)}` : "";
   formPhotos.forEach((p) => URL.revokeObjectURL(p.url));
   formPhotos = (r?.photos || []).filter((p) => p.blob).map((p) => ({ id: p.id || uid(), blob: p.blob, url: URL.createObjectURL(p.blob) }));
   renderFormPhotos();
@@ -330,6 +331,7 @@ async function saveForm() {
     updatedAt: now,
   };
   await dbPut(rec);
+  learnMaterial(rec.material, rec.descricao);
   closeForm();
   await reload();
   toast(`✅ ${posicao} salvo`);
@@ -450,6 +452,119 @@ async function addExample() {
   });
   await reload();
   toast("Exemplo carregado: F41 A3 C1");
+}
+
+/* ---------- Tabela de materiais (código → descrição) ---------- */
+const CATALOG_KEY = "shelf-baixo-catalogo";
+const CATALOG_SEED = { "1000153": "Iogurte", "1000046": "Queijo prato" };
+let catalog = { ...CATALOG_SEED };
+try { catalog = { ...CATALOG_SEED, ...JSON.parse(localStorage.getItem(CATALOG_KEY) || "{}") }; } catch { /* mantém a base */ }
+
+function saveCatalog() {
+  try { localStorage.setItem(CATALOG_KEY, JSON.stringify(catalog)); } catch { /* sem espaço: segue em memória */ }
+}
+function normCode(v) { return String(v ?? "").replace(/\D/g, ""); }
+function lookupMaterial(code) {
+  const c = normCode(code);
+  if (!c) return "";
+  return catalog[c] || catalog[c.replace(/^0+/, "")] || "";
+}
+function onMaterialInput() {
+  const code = $("fMaterial").value;
+  const desc = lookupMaterial(code);
+  const hint = $("materialHint");
+  if (desc) {
+    $("fDescricao").value = desc;
+    hint.textContent = `✓ ${desc}`;
+    hint.style.color = "var(--green)";
+  } else if (normCode(code).length >= 4) {
+    hint.textContent = "Código fora da tabela — escreva a descrição que eu guardo pra próxima.";
+    hint.style.color = "var(--orange)";
+  } else {
+    hint.textContent = "";
+  }
+}
+function learnMaterial(code, desc) {
+  const c = normCode(code);
+  if (c && desc && catalog[c] !== desc) { catalog[c] = desc; saveCatalog(); }
+}
+
+/* Importa a tabela do Excel (.xlsx) ou CSV: acha a coluna do código
+   (número) e a da descrição (texto) em cada linha. */
+async function unzipEntries(buf) {
+  const view = new DataView(buf);
+  const entries = {};
+  let off = 0;
+  while (off + 30 <= buf.byteLength && view.getUint32(off, true) === 0x04034b50) {
+    const method = view.getUint16(off + 8, true);
+    const compSize = view.getUint32(off + 18, true);
+    const nameLen = view.getUint16(off + 26, true);
+    const extraLen = view.getUint16(off + 28, true);
+    const name = new TextDecoder().decode(new Uint8Array(buf, off + 30, nameLen));
+    const dataStart = off + 30 + nameLen + extraLen;
+    const comp = new Uint8Array(buf, dataStart, compSize);
+    if (method === 0) {
+      entries[name] = comp;
+    } else if (method === 8 && "DecompressionStream" in window) {
+      const stream = new Blob([comp]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      entries[name] = new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+    off = dataStart + compSize;
+  }
+  return entries;
+}
+function xmlText(bytes) { return new TextDecoder("utf-8").decode(bytes); }
+async function parseXlsx(file) {
+  const entries = await unzipEntries(await file.arrayBuffer());
+  const shared = [];
+  if (entries["xl/sharedStrings.xml"]) {
+    const doc = new DOMParser().parseFromString(xmlText(entries["xl/sharedStrings.xml"]), "text/xml");
+    doc.querySelectorAll("si").forEach((si) => shared.push([...si.querySelectorAll("t")].map((t) => t.textContent).join("")));
+  }
+  const sheetNames = Object.keys(entries).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+  if (!sheetNames.length) throw new Error("sem planilha");
+  const rows = [];
+  for (const sheetName of sheetNames) {
+  const doc = new DOMParser().parseFromString(xmlText(entries[sheetName]), "text/xml");
+  doc.querySelectorAll("row").forEach((row) => {
+    const cells = [];
+    row.querySelectorAll("c").forEach((c) => {
+      const t = c.getAttribute("t");
+      let val = "";
+      if (t === "s") val = shared[Number(c.querySelector("v")?.textContent)] || "";
+      else if (t === "inlineStr") val = [...c.querySelectorAll("t")].map((x) => x.textContent).join("");
+      else val = c.querySelector("v")?.textContent || "";
+      cells.push(String(val).trim());
+    });
+    rows.push(cells);
+  });
+  }
+  return rows;
+}
+function parseCsv(text) {
+  const sep = text.includes(";") ? ";" : (text.includes("\t") ? "\t" : ",");
+  return text.split(/\r?\n/).map((line) =>
+    line.split(sep).map((c) => c.trim().replace(/^"|"$/g, ""))
+  );
+}
+async function importCatalog(file) {
+  try {
+    const rows = /\.xlsx$/i.test(file.name) ? await parseXlsx(file) : parseCsv(await file.text());
+    let added = 0;
+    for (const cells of rows) {
+      const codeCell = cells.find((c) => /^\d{4,10}$/.test(normCode(c)) && normCode(c).length === c.replace(/[.\s]/g, "").length);
+      if (!codeCell) continue;
+      const descCell = cells.find((c) => c !== codeCell && /[A-Za-zÀ-ÿ]{3,}/.test(c) && c.length >= 3);
+      if (!descCell) continue;
+      const code = normCode(codeCell);
+      if (catalog[code] !== descCell) { catalog[code] = descCell; added++; }
+    }
+    saveCatalog();
+    if (added) toast(`📥 Tabela importada: ${added} material(is) — total ${Object.keys(catalog).length}`);
+    else toast("Nenhum código/descrição encontrado nesse arquivo");
+  } catch {
+    toast("Não consegui ler esse arquivo — tente .xlsx ou .csv");
+  }
 }
 
 /* ---------- Alerta shelf ≤ 25% (barra de notificações) ---------- */
@@ -589,6 +704,8 @@ $("dupBtn").addEventListener("click", async () => {
   await reload();
   toast("⧉ Posição duplicada — edite a cópia");
 });
+$("fMaterial").addEventListener("input", onMaterialInput);
+$("fMaterial").addEventListener("change", onMaterialInput);
 $("fShelfRange").addEventListener("input", (e) => setShelf(e.target.value));
 $("fShelf").addEventListener("input", (e) => setShelf(e.target.value));
 $("fFabricacao").addEventListener("change", maybeAutoShelf);
@@ -616,6 +733,8 @@ $("mCsv").addEventListener("click", menuAction(exportCsv));
 $("mPrint").addEventListener("click", menuAction(printReport));
 $("mBackup").addEventListener("click", menuAction(exportBackup));
 $("mRestore").addEventListener("click", menuAction(() => $("restoreInput").click()));
+$("mCatalog").addEventListener("click", menuAction(() => $("catalogInput").click()));
+$("catalogInput").addEventListener("change", (e) => { if (e.target.files[0]) importCatalog(e.target.files[0]); e.target.value = ""; });
 $("mAlerts").addEventListener("click", menuAction(enableAlerts));
 $("mExample").addEventListener("click", menuAction(addExample));
 $("restoreInput").addEventListener("change", (e) => { if (e.target.files[0]) importBackup(e.target.files[0]); e.target.value = ""; });

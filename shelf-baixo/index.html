@@ -119,6 +119,7 @@ textarea{min-height:76px;resize:vertical}
     <button type="button" id="mPrint">🖨️ Imprimir / salvar relatório</button>
     <button type="button" id="mBackup">💾 Fazer backup (com fotos)</button>
     <button type="button" id="mRestore">📥 Restaurar backup</button>
+    <button type="button" id="mCatalog">📥 Importar tabela de materiais</button>
     <button type="button" id="mAlerts">🔔 Ativar alertas (shelf ≤ 25%)</button>
     <button type="button" id="mExample">🧪 Carregar exemplo</button>
   </nav>
@@ -156,7 +157,7 @@ textarea{min-height:76px;resize:vertical}
   </div>
 
   <section id="list"></section>
-  <p class="version">Shelf Baixo v1.1 · funciona offline · os dados ficam salvos neste aparelho</p>
+  <p class="version">Shelf Baixo v1.2 · funciona offline · os dados ficam salvos neste aparelho</p>
 </main>
 
 <button class="fab" id="addBtn" type="button">＋ Nova posição</button>
@@ -173,6 +174,7 @@ textarea{min-height:76px;resize:vertical}
       <div>
         <label for="fMaterial">Material</label>
         <input id="fMaterial" type="text" inputmode="numeric" placeholder="Ex.: 1000153" autocomplete="off">
+        <div class="hint" id="materialHint"></div>
       </div>
       <div>
         <label for="fLote">Lote</label>
@@ -245,6 +247,7 @@ textarea{min-height:76px;resize:vertical}
 </div>
 
 <input id="restoreInput" type="file" accept="application/json,.json" hidden>
+<input id="catalogInput" type="file" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
 <div class="toast" id="toast"></div>
 <div id="printArea"></div>
 
