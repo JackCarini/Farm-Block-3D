@@ -69,6 +69,13 @@ input[type=text],input[type=date],input[type=number],select,textarea{width:100%;
 textarea{min-height:76px;resize:vertical}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid2 label{margin-top:14px}
+.qtyrow{display:flex;align-items:stretch;gap:10px}
+.qtyrow .qtybtn{flex:0 0 56px;min-height:56px;font-size:24px;padding:0}
+.qtyrow input{flex:1;min-width:0;text-align:center;font-size:20px;font-weight:700;padding:12px 8px}
+@media (max-width:520px){
+  .grid2.stack-sm{grid-template-columns:1fr}
+  .grid2.stack-sm label{margin-top:14px}
+}
 .shelfctl{display:flex;align-items:center;gap:12px}
 .shelfctl input[type=range]{flex:1;height:44px;accent-color:var(--orange)}
 .shelfctl .numwrap{display:flex;align-items:center;gap:4px}
@@ -165,7 +172,7 @@ input.flash{border-color:var(--orange);box-shadow:0 0 0 4px rgba(232,114,12,.35)
   </div>
 
   <section id="list"></section>
-  <p class="version">Shelf Baixo v1.8 · funciona offline · os dados ficam salvos neste aparelho</p>
+  <p class="version">Shelf Baixo v1.9 · funciona offline · os dados ficam salvos neste aparelho</p>
 </main>
 
 <button class="fab" id="addBtn" type="button">＋ Nova posição</button>
@@ -220,7 +227,7 @@ input.flash{border-color:var(--orange);box-shadow:0 0 0 4px rgba(232,114,12,.35)
     </div>
     <div class="hint" id="shelfHint">Informe fabricação e validade para calcular automaticamente, ou ajuste o shelf manualmente.</div>
 
-    <div class="grid2">
+    <div class="grid2 stack-sm">
       <div>
         <label for="fUd">UD</label>
         <input id="fUd" type="text" inputmode="numeric" placeholder="Nº da UD" autocomplete="off">
@@ -235,23 +242,18 @@ input.flash{border-color:var(--orange);box-shadow:0 0 0 4px rgba(232,114,12,.35)
       </div>
     </div>
 
-    <div class="grid2">
-      <div>
-        <label for="fQuantidade">Quantidade (un)</label>
-        <div class="shelfctl">
-          <button class="btn" id="qMinus" type="button" aria-label="Diminuir quantidade" style="flex:0 0 54px;min-height:54px;font-size:22px">−</button>
-          <input id="fQuantidade" type="text" inputmode="decimal" placeholder="Ex.: 1.234,567" autocomplete="off" style="text-align:center">
-          <button class="btn" id="qPlus" type="button" aria-label="Aumentar quantidade" style="flex:0 0 54px;min-height:54px;font-size:22px">＋</button>
-        </div>
-      </div>
-      <div>
-        <label for="fCaixas">Caixas</label>
-        <div class="shelfctl">
-          <button class="btn" id="cxMinus" type="button" aria-label="Diminuir caixas" style="flex:0 0 54px;min-height:54px;font-size:22px">−</button>
-          <input id="fCaixas" type="text" inputmode="decimal" placeholder="Ex.: 1.234" autocomplete="off" style="text-align:center">
-          <button class="btn" id="cxPlus" type="button" aria-label="Aumentar caixas" style="flex:0 0 54px;min-height:54px;font-size:22px">＋</button>
-        </div>
-      </div>
+    <label for="fQuantidade">Quantidade (un)</label>
+    <div class="qtyrow">
+      <button class="btn qtybtn" id="qMinus" type="button" aria-label="Diminuir quantidade">−</button>
+      <input id="fQuantidade" type="text" inputmode="decimal" placeholder="Ex.: 1.234,567" autocomplete="off">
+      <button class="btn qtybtn" id="qPlus" type="button" aria-label="Aumentar quantidade">＋</button>
+    </div>
+
+    <label for="fCaixas">Caixas</label>
+    <div class="qtyrow">
+      <button class="btn qtybtn" id="cxMinus" type="button" aria-label="Diminuir caixas">−</button>
+      <input id="fCaixas" type="text" inputmode="decimal" placeholder="Ex.: 1.234" autocomplete="off">
+      <button class="btn qtybtn" id="cxPlus" type="button" aria-label="Aumentar caixas">＋</button>
     </div>
     <div class="hint">Quantidade da etiqueta — aceita 4 dígitos ou mais (ex.: 1.234,567). Se não bater com o físico, ajuste nos botões −/+ ou digite o valor conferido.</div>
 
