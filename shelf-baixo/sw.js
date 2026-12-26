@@ -1,5 +1,5 @@
 /* Shelf Baixo — service worker: app shell em cache para uso 100% offline. */
-const CACHE = "shelf-baixo-v5";
+const CACHE = "shelf-baixo-v6";
 /* Leitor de etiqueta (Tesseract.js via CDN, baixado sob demanda na primeira
    leitura): cache próprio, sobrevive às atualizações do app para a leitura
    continuar funcionando offline. */
@@ -113,7 +113,8 @@ async function checkShelfInBackground() {
   for (const r of records) {
     r.shelf = shelfByDates(r);
     if (r.shelf > 25 && r.alerted25) { r.alerted25 = false; await idbPut(r); }
-    if (r.status !== "retirado" && r.shelf <= 25 && !r.alerted25) {
+    // vendido (e o antigo "retirado", pré-migração) não alerta: já saiu.
+    if (r.status !== "vendido" && r.status !== "retirado" && !r.deleted && r.shelf <= 25 && !r.alerted25) {
       const body = [
         r.material ? `Material ${r.material}` : "",
         r.lote ? `Lote ${r.lote}` : "",

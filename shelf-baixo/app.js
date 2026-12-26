@@ -16,6 +16,22 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
 
+/* ---------- Status do material (v1.6) ----------
+   Antes: pendente/conferido/retirado. Migração na leitura:
+   pendente e conferido viram "armazenado"; retirado vira "vendido".
+   Status desconhecido/ausente cai em "armazenado" (nada some nem quebra). */
+const STATUS_LABEL = {
+  armazenado: "Material armazenado",
+  vendido: "Material vendido",
+  vencido: "Material vencido",
+};
+function normalizeStatus(s) {
+  if (s === "vendido" || s === "retirado") return "vendido";
+  if (s === "vencido") return "vencido";
+  return "armazenado"; // armazenado, pendente, conferido, vazio, desconhecido
+}
+function statusLabel(s) { return STATUS_LABEL[normalizeStatus(s)]; }
+
 function toast(msg) {
   const t = $("toast");
   t.textContent = msg;
@@ -62,12 +78,16 @@ async function localSaveAll(list) {
   localStorage.setItem(LOCAL_KEY, JSON.stringify(out));
 }
 async function dbAll() {
-  if (useLocal) return localAll();
-  return new Promise((resolve, reject) => {
+  const list = useLocal ? await localAll() : await new Promise((resolve, reject) => {
     const req = tx("readonly").getAll();
     req.onsuccess = () => resolve(req.result || []);
     req.onerror = () => reject(req.error);
   });
+  for (const r of list) {
+    const st = normalizeStatus(r.status);
+    if (st !== r.status) { r.status = st; if (!r.example) r.syncPending = true; }
+  }
+  return list;
 }
 async function dbPut(rec) {
   if (useLocal) {
@@ -141,11 +161,12 @@ function visibleRecords() {
   const q = $("search").value.trim().toLowerCase();
   let out = records.filter((r) => {
     if (r.deleted) return false;
-    if (filter === "critico" && !(r.shelf <= 25 && r.status !== "retirado")) return false;
-    if (filter === "baixo" && !(r.shelf <= 50 && r.status !== "retirado")) return false;
-    if (filter === "vencido" && !(daysTo(r.validade) !== null && daysTo(r.validade) < 0 && r.status !== "retirado")) return false;
-    if (filter === "vence30") { const d = daysTo(r.validade); if (!(d !== null && d >= 0 && d <= 30 && r.status !== "retirado")) return false; }
-    if (["pendente", "conferido", "retirado"].includes(filter) && r.status !== filter) return false;
+    if (filter === "critico" && !(r.shelf <= 25 && normalizeStatus(r.status) !== "vendido")) return false;
+    if (filter === "baixo" && !(r.shelf <= 50 && normalizeStatus(r.status) !== "vendido")) return false;
+    if (filter === "vencido" && !(daysTo(r.validade) !== null && daysTo(r.validade) < 0 && normalizeStatus(r.status) !== "vendido")) return false;
+    if (filter === "vence30") { const d = daysTo(r.validade); if (!(d !== null && d >= 0 && d <= 30 && normalizeStatus(r.status) !== "vendido")) return false; }
+    if (["armazenado", "vendido"].includes(filter) && normalizeStatus(r.status) !== filter) return false;
+    if (filter === "status-vencido" && normalizeStatus(r.status) !== "vencido") return false;
     if (q) {
       const hay = [r.posicao, r.material, r.lote, r.ud, r.descricao].join(" ").toLowerCase();
       if (!hay.includes(q)) return false;
@@ -163,7 +184,7 @@ function visibleRecords() {
 }
 
 function renderStats() {
-  const active = records.filter((r) => r.status !== "retirado" && !r.deleted);
+  const active = records.filter((r) => normalizeStatus(r.status) !== "vendido" && !r.deleted);
   $("stTotal").textContent = active.length;
   $("stCrit").textContent = active.filter((r) => r.shelf <= 25).length;
   $("stLow").textContent = active.filter((r) => r.shelf <= 50).length;
@@ -172,9 +193,10 @@ function renderStats() {
 
 function statusTag(r) {
   if (r.example) return `<span class="tag ex">EXEMPLO</span>`;
-  if (r.status === "conferido") return `<span class="tag ok">✅ Conferido</span>`;
-  if (r.status === "retirado") return `<span class="tag ret">📦 Retirado</span>`;
-  return `<span class="tag">⏳ Pendente</span>`;
+  const st = normalizeStatus(r.status);
+  if (st === "vendido") return `<span class="tag sold">💰 Material vendido</span>`;
+  if (st === "vencido") return `<span class="tag exp">⛔ Material vencido</span>`;
+  return `<span class="tag ok">📦 Material armazenado</span>`;
 }
 
 function render() {
@@ -204,7 +226,7 @@ function render() {
       r.caixas ? `Cx <b>${esc(r.caixas)}</b>` : "",
       r.por ? `por ${esc(r.por)}` : "",
     ].filter(Boolean).join(" · ");
-    return `<article class="card ${r.status === "retirado" ? "retirado" : ""}" data-id="${r.id}">
+    return `<article class="card ${normalizeStatus(r.status) === "vendido" ? "vendido" : ""}" data-id="${r.id}">
       ${thumb}
       <div class="body">
         <div class="pos">${esc(r.posicao)} ${statusTag(r)}</div>
@@ -288,7 +310,7 @@ function openForm(id) {
   $("fUd").value = r?.ud || "";
   $("fQuantidade").value = r?.quantidade || "";
   $("fCaixas").value = r?.caixas || "";
-  $("fStatus").value = r?.status || "pendente";
+  $("fStatus").value = normalizeStatus(r?.status);
   $("fObs").value = r?.obs || "";
   setShelf(r ? r.shelf : 50, true);
   updateShelfHint();
@@ -316,7 +338,7 @@ async function saveForm() {
   const posicao = $("fPosicao").value.trim().toUpperCase().replace(/\s+/g, " ");
   if (!posicao) { toast("Informe a posição (ex.: F41 A3 C1)"); $("fPosicao").focus(); return; }
   const ud = $("fUd").value.trim();
-  const dup = records.find((r) => r.id !== editingId && r.posicao === posicao && ud && r.ud === ud && r.status !== "retirado");
+  const dup = records.find((r) => r.id !== editingId && r.posicao === posicao && ud && r.ud === ud && normalizeStatus(r.status) !== "vendido");
   if (dup && !confirm(`Já existe a posição ${posicao} com a UD ${ud}. Salvar mesmo assim?`)) return;
 
   const now = Date.now();
@@ -333,7 +355,7 @@ async function saveForm() {
     ud,
     quantidade: $("fQuantidade").value.trim(),
     caixas: $("fCaixas").value.trim(),
-    status: $("fStatus").value,
+    status: normalizeStatus($("fStatus").value),
     obs: $("fObs").value.trim(),
     photos: formPhotos.map((p) => ({ id: p.id, blob: p.blob })),
     alerted25: Math.round(Number($("fShelf").value) || 0) > ALERT_LIMIT ? false : (old?.alerted25 || false),
@@ -402,7 +424,7 @@ function exportCsv() {
   const rows = [["Posição", "Material", "Descrição", "Lote", "Fabricação", "Validade", "Dias p/ vencer", "Shelf %", "UD", "Quantidade", "Caixas", "Status", "Observações", "Fotos"]];
   visibleRecords().forEach((r) => rows.push([
     r.posicao, r.material, r.descricao, r.lote, fmtDate(r.fabricacao), fmtDate(r.validade),
-    daysTo(r.validade) ?? "", r.shelf, r.ud, r.quantidade || "", r.caixas || "", r.status, r.obs, (r.photos || []).length,
+    daysTo(r.validade) ?? "", r.shelf, r.ud, r.quantidade || "", r.caixas || "", statusLabel(r.status), r.obs, (r.photos || []).length,
   ]));
   const csv = "﻿" + rows.map((row) => row.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
   download(`shelf-baixo-${stamp()}.csv`, new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -438,7 +460,7 @@ async function importBackup(file) {
       for (const p of r.photos || []) {
         if (p.data) photos.push({ id: p.id || uid(), blob: await (await fetch(p.data)).blob() });
       }
-      await dbPut({ ...r, id: r.id || uid(), photos });
+      await dbPut({ ...r, id: r.id || uid(), status: normalizeStatus(r.status), photos });
     }
     await reload();
     toast("📥 Backup restaurado");
@@ -450,7 +472,7 @@ function printReport() {
   const items = visibleRecords();
   $("printArea").innerHTML = `<h2>Shelf Baixo — posições (${new Date().toLocaleString("pt-BR")})</h2>
     <table><thead><tr><th>Posição</th><th>Material</th><th>Lote</th><th>Validade</th><th>Shelf</th><th>UD</th><th>Qtd</th><th>Cx</th><th>Status</th></tr></thead>
-    <tbody>${items.map((r) => `<tr><td>${esc(r.posicao)}</td><td>${esc(r.material)}</td><td>${esc(r.lote)}</td><td>${fmtDate(r.validade)}</td><td>${r.shelf}%</td><td>${esc(r.ud)}</td><td>${esc(r.quantidade || "")}</td><td>${esc(r.caixas || "")}</td><td>${esc(r.status)}</td></tr>`).join("")}</tbody></table>`;
+    <tbody>${items.map((r) => `<tr><td>${esc(r.posicao)}</td><td>${esc(r.material)}</td><td>${esc(r.lote)}</td><td>${fmtDate(r.validade)}</td><td>${r.shelf}%</td><td>${esc(r.ud)}</td><td>${esc(r.quantidade || "")}</td><td>${esc(r.caixas || "")}</td><td>${esc(statusLabel(r.status))}</td></tr>`).join("")}</tbody></table>`;
   window.print();
 }
 
@@ -461,7 +483,7 @@ async function addExample() {
   const iso = (d) => d.toISOString().slice(0, 10);
   await dbPut({
     id: uid(), posicao: "F41 A3 C1", material: "1000153", lote: "00679", descricao: "",
-    fabricacao: iso(fab), validade: iso(val), shelf: 50, ud: "", status: "pendente",
+    fabricacao: iso(fab), validade: iso(val), shelf: 50, ud: "", status: "armazenado",
     obs: "Registro de exemplo — edite ou exclua.", photos: [], example: true,
     createdAt: Date.now(), updatedAt: Date.now(),
   });
@@ -612,7 +634,7 @@ async function refreshShelfByDates() {
 
 async function checkShelfAlerts(announce) {
   await refreshShelfByDates();
-  const critical = records.filter((r) => r.status !== "retirado" && !r.deleted && r.shelf <= ALERT_LIMIT);
+  const critical = records.filter((r) => normalizeStatus(r.status) !== "vendido" && !r.deleted && r.shelf <= ALERT_LIMIT);
   renderAlertBanner(critical);
   const fresh = critical.filter((r) => !r.alerted25);
   for (const r of fresh) {
@@ -659,7 +681,7 @@ async function enableAlerts() {
   const perm = await Notification.requestPermission();
   if (perm !== "granted") {
     toast("Notificações bloqueadas — libere nas configurações do Chrome/app");
-    renderAlertBanner(records.filter((r) => r.status !== "retirado" && r.shelf <= ALERT_LIMIT));
+    renderAlertBanner(records.filter((r) => normalizeStatus(r.status) !== "vendido" && r.shelf <= ALERT_LIMIT));
     return;
   }
   // Verificação periódica em segundo plano (app instalado no Chrome Android).
@@ -711,7 +733,7 @@ async function recordToRow(r) {
     }
   }
   const { photos, syncPending, ...dados } = r;
-  return { id: r.id, equipe: SYNC.equipe, dados: { ...dados, photosData }, updated_at: r.updatedAt || Date.now(), deleted: !!r.deleted };
+  return { id: r.id, equipe: SYNC.equipe, dados: { ...dados, status: normalizeStatus(r.status), photosData }, updated_at: r.updatedAt || Date.now(), deleted: !!r.deleted };
 }
 async function rowToRecord(row) {
   const { photosData, ...dados } = row.dados || {};
@@ -719,7 +741,7 @@ async function rowToRecord(row) {
   for (const p of photosData || []) {
     try { photos.push({ id: p.id || uid(), blob: await (await fetch(p.data)).blob() }); } catch { /* foto inválida: ignora */ }
   }
-  return { ...dados, id: row.id, photos, deleted: !!row.deleted, updatedAt: row.updated_at, syncPending: false, example: false };
+  return { ...dados, status: normalizeStatus(dados.status), id: row.id, photos, deleted: !!row.deleted, updatedAt: row.updated_at, syncPending: false, example: false };
 }
 async function syncNow(announce) {
   if (syncing || !navigator.onLine) { if (announce && !navigator.onLine) toast("Sem internet — sincroniza quando voltar"); return; }
