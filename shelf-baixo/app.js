@@ -32,6 +32,42 @@ function normalizeStatus(s) {
 }
 function statusLabel(s) { return STATUS_LABEL[normalizeStatus(s)]; }
 
+/* ---------- Quantidade/caixas (v1.8): 4 dígitos ou mais, padrão BR ----------
+   Aceita "1234", "1234,5", "1.234,567", "6.016" (milhar) e "132,342".
+   Sem limite de dígitos; exibição sempre com ponto de milhar e vírgula decimal. */
+function parseQtyBR(raw) {
+  const t = String(raw ?? "").trim().replace(/\s/g, "");
+  if (!t) return null;
+  let intPart, decPart = "";
+  if (t.includes(",")) {
+    const i = t.lastIndexOf(",");
+    intPart = t.slice(0, i).replace(/\./g, "");
+    decPart = t.slice(i + 1);
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(t)) {
+    intPart = t.replace(/\./g, ""); // só pontos de milhar: 6.016 = 6016
+  } else if (t.includes(".")) {
+    const i = t.lastIndexOf(".");
+    intPart = t.slice(0, i).replace(/\./g, "");
+    decPart = t.slice(i + 1);
+  } else {
+    intPart = t;
+  }
+  intPart = intPart.replace(/\D/g, "");
+  decPart = decPart.replace(/\D/g, "");
+  if (!intPart && !decPart) return null;
+  return { value: Number((intPart || "0") + (decPart ? "." + decPart : "")), decimals: decPart.length };
+}
+function formatQtyBR(value, decimals = 0) {
+  const fixed = Math.max(0, value).toFixed(decimals);
+  const [i, d] = fixed.split(".");
+  const grouped = i.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return d ? grouped + "," + d : grouped;
+}
+function normalizeQty(raw) {
+  const parsed = parseQtyBR(raw);
+  return parsed ? formatQtyBR(parsed.value, parsed.decimals) : String(raw ?? "").trim();
+}
+
 function toast(msg) {
   const t = $("toast");
   t.textContent = msg;
@@ -221,8 +257,8 @@ function render() {
       r.material ? `Material <b>${esc(r.material)}</b>` : "",
       r.lote ? `Lote <b>${esc(r.lote)}</b>` : "",
       r.descricao ? esc(r.descricao) : "",
-      r.quantidade ? `Qtd <b>${esc(r.quantidade)}</b>` : "",
-      r.caixas ? `Cx <b>${esc(r.caixas)}</b>` : "",
+      r.quantidade ? `Qtd <b>${esc(normalizeQty(r.quantidade))}</b>` : "",
+      r.caixas ? `Cx <b>${esc(normalizeQty(r.caixas))}</b>` : "",
       r.por ? `por ${esc(r.por)}` : "",
     ].filter(Boolean).join(" · ");
     return `<article class="card ${normalizeStatus(r.status) === "vendido" ? "vendido" : ""}" data-id="${r.id}">
@@ -352,8 +388,8 @@ async function saveForm() {
     validade: $("fValidade").value,
     shelf: Math.max(0, Math.min(100, Math.round(Number($("fShelf").value) || 0))),
     ud,
-    quantidade: $("fQuantidade").value.trim(),
-    caixas: $("fCaixas").value.trim(),
+    quantidade: normalizeQty($("fQuantidade").value),
+    caixas: normalizeQty($("fCaixas").value),
     status: normalizeStatus($("fStatus").value),
     obs: $("fObs").value.trim(),
     photos: formPhotos.map((p) => ({ id: p.id, blob: p.blob })),
@@ -423,7 +459,7 @@ function exportCsv() {
   const rows = [["Posição", "Material", "Descrição", "Lote", "Fabricação", "Validade", "Dias p/ vencer", "Shelf %", "UD", "Quantidade", "Caixas", "Status", "Observações", "Fotos"]];
   visibleRecords().forEach((r) => rows.push([
     r.posicao, r.material, r.descricao, r.lote, fmtDate(r.fabricacao), fmtDate(r.validade),
-    daysTo(r.validade) ?? "", r.shelf, r.ud, r.quantidade || "", r.caixas || "", statusLabel(r.status), r.obs, (r.photos || []).length,
+    daysTo(r.validade) ?? "", r.shelf, r.ud, normalizeQty(r.quantidade), normalizeQty(r.caixas), statusLabel(r.status), r.obs, (r.photos || []).length,
   ]));
   const csv = "﻿" + rows.map((row) => row.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
   download(`shelf-baixo-${stamp()}.csv`, new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -471,7 +507,7 @@ function printReport() {
   const items = visibleRecords();
   $("printArea").innerHTML = `<h2>Shelf Baixo — posições (${new Date().toLocaleString("pt-BR")})</h2>
     <table><thead><tr><th>Posição</th><th>Material</th><th>Lote</th><th>Validade</th><th>Shelf</th><th>UD</th><th>Qtd</th><th>Cx</th><th>Status</th></tr></thead>
-    <tbody>${items.map((r) => `<tr><td>${esc(r.posicao)}</td><td>${esc(r.material)}</td><td>${esc(r.lote)}</td><td>${fmtDate(r.validade)}</td><td>${r.shelf}%</td><td>${esc(r.ud)}</td><td>${esc(r.quantidade || "")}</td><td>${esc(r.caixas || "")}</td><td>${esc(statusLabel(r.status))}</td></tr>`).join("")}</tbody></table>`;
+    <tbody>${items.map((r) => `<tr><td>${esc(r.posicao)}</td><td>${esc(r.material)}</td><td>${esc(r.lote)}</td><td>${fmtDate(r.validade)}</td><td>${r.shelf}%</td><td>${esc(r.ud)}</td><td>${esc(normalizeQty(r.quantidade))}</td><td>${esc(normalizeQty(r.caixas))}</td><td>${esc(statusLabel(r.status))}</td></tr>`).join("")}</tbody></table>`;
   window.print();
 }
 
@@ -954,7 +990,7 @@ function parseLabelText(text) {
   const qtyAfter = (labelRe) => {
     const m = flat.match(new RegExp(labelRe + "[^0-9OIl|]{0,10}([0-9OIl|][0-9OIl|.,]*)"));
     if (!m) return "";
-    return m[1].replace(/[OIl|]/g, (c) => ({ O: "0", I: "1", l: "1", "|": "1" }[c])).replace(/[.,]+$/, "");
+    return normalizeQty(m[1].replace(/[OIl|]/g, (c) => ({ O: "0", I: "1", l: "1", "|": "1" }[c])).replace(/[.,]+$/, ""));
   };
   out.quantidade = qtyAfter("[QO0I]?TDE\\s*UN\\s*PALLE?T");
   out.caixas = qtyAfter("[QO0I]?TDE\\s*CX\\s*PALLE?T");
@@ -1080,17 +1116,14 @@ $("fValidade").addEventListener("change", maybeAutoShelf);
 /* Ajuste rápido da quantidade conferida no físico (botões −/+). */
 function stepQty(id, delta) {
   const el = $(id);
-  const raw = el.value.trim();
-  const sep = raw.includes(",") ? "," : ".";
-  const decimals = (raw.split(sep)[1] || "").replace(/\D/g, "").length;
-  const current = parseFloat(raw.replace(/\s/g, "").replace(",", ".")) || 0;
-  const next = Math.max(0, current + delta);
-  el.value = next.toFixed(decimals).replace(".", sep);
+  const parsed = parseQtyBR(el.value) || { value: 0, decimals: 0 };
+  el.value = formatQtyBR(Math.max(0, parsed.value + delta), parsed.decimals);
 }
 $("qMinus").addEventListener("click", () => stepQty("fQuantidade", -1));
 $("qPlus").addEventListener("click", () => stepQty("fQuantidade", 1));
 $("cxMinus").addEventListener("click", () => stepQty("fCaixas", -1));
 $("cxPlus").addEventListener("click", () => stepQty("fCaixas", 1));
+for (const id of ["fQuantidade", "fCaixas"]) $(id).addEventListener("blur", (e) => { e.target.value = normalizeQty(e.target.value); });
 $("labelBtn").addEventListener("click", () => $("labelCamInput").click());
 $("labelGalBtn").addEventListener("click", () => $("labelGalInput").click());
 $("labelCamInput").addEventListener("change", (e) => { if (e.target.files[0]) readLabel(e.target.files[0]); e.target.value = ""; });
