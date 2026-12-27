@@ -1107,7 +1107,7 @@ function loadOcrEngine(onProgress) {
 function labelCanvas(bmp, rotationDeg, gray = true, crop = false) {
   const rot = ((rotationDeg % 360) + 360) % 360;
   const swap = rot === 90 || rot === 270;
-  const maxSide = 2200;
+  const maxSide = 1800;
   const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
   const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
   const canvas = document.createElement("canvas");
@@ -1285,22 +1285,22 @@ async function readLabel(file) {
     };
     // Passagens: cinza PSM11 → cor PSM11 → cinza PSM6, nas 3 rotações,
     // parando assim que os 6 campos principais estiverem lidos.
+    // Rápido primeiro: cor recortada lê a maioria. Passagens extras só se
+    // faltar campo principal, e para assim que tiver 5 dos 6 campos.
     const passes = [
       { psm: "11", gray: false, crop: true },
       { psm: "11", gray: true, crop: true },
       { psm: "11", gray: false, crop: false },
-      { psm: "11", gray: true, crop: false },
-      { psm: "6", gray: true, crop: true },
     ];
     for (const pass of passes) {
+      if (best && labelScore(best) >= 5) break;
       await worker.setParameters({ tessedit_pageseg_mode: pass.psm }).catch(() => {});
       for (const rot of [0, 90, 270]) {
         ocrStatus(rot === 0 ? "📷 Lendo etiqueta…" : "📷 Lendo etiqueta… (girando a foto)");
         const { data } = await worker.recognize(labelCanvas(bmp, rot, pass.gray, pass.crop));
         merge(parseLabelText(data.text));
-        if (labelScore(best) >= 6) break;
+        if (labelScore(best) >= 5) break;
       }
-      if (labelScore(best) >= 6) break;
     }
     if (udBarcode) best.ud = udBarcode; // código de barras é exato, vence o OCR
     applyLabelResult(best, file, false);
