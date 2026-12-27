@@ -508,7 +508,7 @@ async function importBackup(file) {
    Base: registros não excluídos e sem o exemplo. "Em estoque" = status
    armazenado ou vencido; vendidos vão em seção separada no fim e fora
    das contagens de shelf/vencimento (não estão mais no estoque). */
-const APP_VERSION = "2.0";
+const APP_VERSION = "2.1";
 function reportData() {
   const base = records.filter((r) => !r.deleted && !r.example);
   const estoque = base.filter((r) => normalizeStatus(r.status) !== "vendido");

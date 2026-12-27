@@ -17,6 +17,9 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:96px}
+/* Marca d'água TIROL (v2.1): logo suave fixa atrás do conteúdo */
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:url("icons/tirol-watermark.png") center 58%/min(88vw,560px) auto no-repeat;opacity:.07}
+main{position:relative;z-index:1}
 header{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;padding:14px 16px calc(12px + env(safe-area-inset-top,0px));padding-top:calc(14px + env(safe-area-inset-top,0px))}
 header .row{display:flex;align-items:center;gap:10px}
 header h1{font-size:20px;margin:0;flex:1;line-height:1.15}
@@ -112,7 +115,8 @@ input.flash{border-color:var(--orange);box-shadow:0 0 0 4px rgba(232,114,12,.35)
 .alertbanner button{margin-top:10px;width:100%;min-height:50px;border:0;border-radius:12px;background:var(--red);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
 #printArea{display:none}
 /* ---------- Relatório (v2.0) ---------- */
-.rep{color:#14202e;font-size:14px;line-height:1.45}
+.rep{color:#14202e;font-size:14px;line-height:1.45;position:relative}
+.rep::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:url("icons/tirol-watermark.png") center/min(70%,520px) auto no-repeat;opacity:.05;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rep h2{margin:0;font-size:22px;color:#0f2a43}
 .rep .rep-sub{color:#5b6b7c;font-size:13px;margin:4px 0 14px}
 .rep h3{margin:18px 0 8px;font-size:16px;color:#0f2a43}
@@ -140,6 +144,7 @@ input.flash{border-color:var(--orange);box-shadow:0 0 0 4px rgba(232,114,12,.35)
 @page{size:A4 landscape;margin:10mm}
 @media print{
   body{padding:0;background:#fff}
+  body::before{display:none!important}
   body>*{display:none!important}
   #printArea{display:block!important;color:#000}
   .rep{font-size:12px}
@@ -204,7 +209,7 @@ input.flash{border-color:var(--orange);box-shadow:0 0 0 4px rgba(232,114,12,.35)
   </div>
 
   <section id="list"></section>
-  <p class="version">Shelf Baixo v2.0 · funciona offline · os dados ficam salvos neste aparelho</p>
+  <p class="version">Shelf Baixo v2.1 · funciona offline · os dados ficam salvos neste aparelho</p>
 </main>
 
 <button class="fab" id="addBtn" type="button">＋ Nova posição</button>
