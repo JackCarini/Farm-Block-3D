@@ -767,49 +767,161 @@ async function checkShelfAlerts(announce) {
   return critical;
 }
 
-function renderAlertBanner(critical) {
+let alertPermissionWatcherStarted = false;
+let alertActivationFinishing = false;
+
+function alertPermissionState() {
+  return "Notification" in window ? Notification.permission : "unsupported";
+}
+
+function criticalAlertRecords() {
+  return records.filter((r) => normalizeStatus(r.status) !== "vendido" && !r.deleted && r.shelf <= ALERT_LIMIT);
+}
+
+function alertHelpRequested() {
+  try { return localStorage.getItem("shelf-baixo-alert-help") === "1"; } catch { return false; }
+}
+
+function setAlertHelpRequested(value) {
+  try {
+    if (value) localStorage.setItem("shelf-baixo-alert-help", "1");
+    else localStorage.removeItem("shelf-baixo-alert-help");
+  } catch { /* sem armazenamento: o aviso continua nesta abertura */ }
+}
+
+function updateAlertMenu(state = alertPermissionState()) {
+  const item = $("mAlerts");
+  if (!item) return;
+  item.textContent = state === "granted"
+    ? "🔔 Alertas ativados — enviar teste"
+    : "🔔 Ativar alertas (shelf ≤ 25%)";
+}
+
+function renderAlertBanner(critical = criticalAlertRecords()) {
   const banner = $("alertBanner");
-  const permitted = "Notification" in window && Notification.permission === "granted";
-  if (critical.length && !permitted) {
-    banner.innerHTML = `🔴 <b>${critical.length} posição(ões) com shelf ≤ ${ALERT_LIMIT}%.</b> Ative as notificações para receber o alerta na barra do celular quando uma posição chegar a ${ALERT_LIMIT}%.
-      <button type="button" id="bannerAlerts">🔔 Ativar notificações</button>`;
-    banner.classList.add("show");
-    $("bannerAlerts").addEventListener("click", enableAlerts);
-  } else if (!permitted && "Notification" in window && Notification.permission === "default") {
-    banner.innerHTML = `🔔 Quer receber um alerta na barra de notificações quando o shelf chegar a ${ALERT_LIMIT}%?
-      <button type="button" id="bannerAlerts">Ativar alertas de shelf</button>`;
-    banner.classList.add("show");
-    $("bannerAlerts").addEventListener("click", enableAlerts);
-  } else {
+  const state = alertPermissionState();
+  updateAlertMenu(state);
+
+  if (state === "granted") {
+    setAlertHelpRequested(false);
     banner.classList.remove("show");
     banner.innerHTML = "";
+    return;
+  }
+
+  const criticalText = critical.length
+    ? `🔴 <b>${critical.length} posição(ões) com shelf ≤ ${ALERT_LIMIT}%.</b> `
+    : "";
+  let message = "";
+  let buttonText = "Ativar alertas de shelf";
+
+  if (state === "denied") {
+    message = `${criticalText}🔕 <b>As notificações estão bloqueadas para este app/site.</b>
+      <small>Se ele abriu no Chrome, toque no ícone de ajustes ao lado do endereço → <b>Permissões → Notificações → Permitir</b>.
+      Se abriu pelo ícone instalado, vá em <b>Configurações do Android → Apps → Shelf Baixo → Notificações</b> e ligue <b>Permitir notificações</b>.
+      Ao voltar, o app reconhece a liberação e envia um teste.</small>`;
+    buttonText = "Já liberei — verificar";
+  } else if (state === "default" && alertHelpRequested()) {
+    message = `${criticalText}🔔 <b>O Chrome fechou o pedido sem resposta.</b>
+      <small>Isso pode acontecer com o pedido discreto do Chrome. Toque no ícone de ajustes ao lado do endereço → <b>Permissões → Notificações → Permitir</b>.
+      Ao voltar, o app reconhece a liberação e envia um teste. Se preferir, peça a permissão de novo abaixo e toque em <b>Permitir</b> quando o Chrome perguntar.</small>`;
+    buttonText = "Pedir permissão de novo";
+  } else if (state === "default") {
+    message = critical.length
+      ? `${criticalText}Ative as notificações para receber o alerta na barra do celular quando uma posição chegar a ${ALERT_LIMIT}%.`
+      : `🔔 Quer receber um alerta na barra de notificações quando o shelf chegar a ${ALERT_LIMIT}%?`;
+  } else if (critical.length) {
+    message = `${criticalText}Este navegador não suporta alerta na barra de notificações — instale o app pelo Chrome.`;
+    buttonText = "Entendi";
+  }
+
+  if (!message) {
+    banner.classList.remove("show");
+    banner.innerHTML = "";
+    return;
+  }
+  banner.innerHTML = `${message}<button type="button" id="bannerAlerts">${buttonText}</button>`;
+  banner.classList.add("show");
+  $("bannerAlerts").addEventListener("click", enableAlerts);
+}
+
+async function finishEnableAlerts(sendTest = true) {
+  if (alertActivationFinishing || alertPermissionState() !== "granted") return false;
+  alertActivationFinishing = true;
+  try {
+    setAlertHelpRequested(false);
+    // Verificação periódica em segundo plano (app instalado no Chrome Android).
+    try {
+      if ("serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.ready;
+        if ("periodicSync" in reg) {
+          await reg.periodicSync.register("shelf-check", { minInterval: 12 * 60 * 60 * 1000 });
+        }
+      }
+    } catch { /* sem suporte: a checagem roda ao abrir o app */ }
+
+    if (sendTest) {
+      const sent = await showSystemNotification("🔔 Alertas do Shelf Baixo ativados",
+        `Você será avisado quando uma posição chegar a ${ALERT_LIMIT}% de shelf.`, "shelf-ativado");
+      toast(sent ? "🔔 Alertas ativados — teste enviado" : "Permissão liberada, mas o teste não saiu neste navegador");
+    }
+    await checkShelfAlerts(false);
+    return true;
+  } finally {
+    alertActivationFinishing = false;
   }
 }
 
+function watchAlertPermission() {
+  if (alertPermissionWatcherStarted || !navigator.permissions || !navigator.permissions.query) return;
+  alertPermissionWatcherStarted = true;
+  navigator.permissions.query({ name: "notifications" })
+    .then((status) => {
+      status.onchange = () => {
+        if (status.state === "granted" || alertPermissionState() === "granted") {
+          finishEnableAlerts(true);
+        } else {
+          renderAlertBanner();
+        }
+      };
+    })
+    .catch(() => { alertPermissionWatcherStarted = false; });
+}
+
 async function enableAlerts() {
-  if (!("Notification" in window)) {
+  watchAlertPermission();
+  const state = alertPermissionState();
+  if (state === "unsupported") {
     toast("Este navegador não suporta notificações — instale o app pelo Chrome");
+    renderAlertBanner();
     return;
   }
-  const perm = await Notification.requestPermission();
-  if (perm !== "granted") {
-    toast("Notificações bloqueadas — libere nas configurações do Chrome/app");
-    renderAlertBanner(records.filter((r) => normalizeStatus(r.status) !== "vendido" && r.shelf <= ALERT_LIMIT));
+  if (state === "granted") {
+    await finishEnableAlerts(true);
     return;
   }
-  // Verificação periódica em segundo plano (app instalado no Chrome Android).
+  if (state === "denied") {
+    setAlertHelpRequested(true);
+    toast("Ainda está bloqueado — libere pelo ícone ao lado do endereço ou nas configurações do app");
+    renderAlertBanner();
+    return;
+  }
+
+  let perm;
   try {
-    if ("serviceWorker" in navigator) {
-      const reg = await navigator.serviceWorker.ready;
-      if ("periodicSync" in reg) {
-        await reg.periodicSync.register("shelf-check", { minInterval: 12 * 60 * 60 * 1000 });
-      }
-    }
-  } catch { /* sem suporte: a checagem roda ao abrir o app */ }
-  await showSystemNotification("🔔 Alertas do Shelf Baixo ativados",
-    `Você será avisado quando uma posição chegar a ${ALERT_LIMIT}% de shelf.`, "shelf-ativado");
-  toast("🔔 Alertas ativados");
-  await checkShelfAlerts(false);
+    perm = await Notification.requestPermission();
+  } catch {
+    perm = alertPermissionState();
+  }
+  if (perm === "granted") {
+    await finishEnableAlerts(true);
+    return;
+  }
+  setAlertHelpRequested(true);
+  toast(perm === "denied"
+    ? "Notificações bloqueadas — siga a liberação mostrada na tela"
+    : "O Chrome fechou o pedido sem resposta — siga a liberação mostrada na tela");
+  renderAlertBanner();
 }
 
 /* ---------- Sincronização entre aparelhos (Supabase) ---------- */
@@ -1258,12 +1370,16 @@ $("restoreInput").addEventListener("change", (e) => { if (e.target.files[0]) imp
   if ("serviceWorker" in navigator) {
     try { await navigator.serviceWorker.register("sw.js"); } catch { /* segue sem cache */ }
   }
+  watchAlertPermission();
   await checkShelfAlerts(true);
   syncNow(false);
   setInterval(() => checkShelfAlerts(false), 30 * 60 * 1000);
   setInterval(() => syncNow(false), 5 * 60 * 1000);
   window.addEventListener("online", () => syncNow(false));
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") { checkShelfAlerts(false); syncNow(false); }
+    if (document.visibilityState !== "visible") return;
+    if (alertPermissionState() === "granted" && alertHelpRequested()) finishEnableAlerts(true);
+    else checkShelfAlerts(false);
+    syncNow(false);
   });
 })();
