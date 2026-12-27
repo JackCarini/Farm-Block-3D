@@ -1084,7 +1084,7 @@ function loadOcrEngine(onProgress) {
           document.head.appendChild(s);
         });
       }
-      return window.Tesseract.createWorker("por", 1, {
+      const worker = await window.Tesseract.createWorker("por", 1, {
         workerPath: `${OCR_CDN}/tesseract.js@5.1.1/dist/worker.min.js`,
         corePath: `${OCR_CDN}/tesseract.js-core@5.1.1`,
         langPath: `${OCR_CDN}/@tesseract.js-data/por/4.0.0_best_int`,
@@ -1093,6 +1093,10 @@ function loadOcrEngine(onProgress) {
           if (m.status === "recognizing text" && onProgress) onProgress(Math.round(m.progress * 100));
         },
       });
+      // Etiqueta é texto esparso em blocos: PSM 11 lê os campos muito melhor
+      // que o modo página padrão (teste 27/12: só UD vinha, resto sumia).
+      await worker.setParameters({ tessedit_pageseg_mode: "11" }).catch(() => {});
+      return worker;
     })();
     ocrWorkerPromise.catch(() => { ocrWorkerPromise = null; });
   }
@@ -1100,7 +1104,7 @@ function loadOcrEngine(onProgress) {
 }
 
 /* Foto → canvas girado + escala de cinza com contraste esticado (ajuda o OCR). */
-function labelCanvas(bmp, rotationDeg) {
+function labelCanvas(bmp, rotationDeg, gray = true, crop = false) {
   const rot = ((rotationDeg % 360) + 360) % 360;
   const swap = rot === 90 || rot === 270;
   const maxSide = 2200;
@@ -1112,7 +1116,14 @@ function labelCanvas(bmp, rotationDeg) {
   const ctx = canvas.getContext("2d");
   ctx.translate(canvas.width / 2, canvas.height / 2);
   ctx.rotate((rot * Math.PI) / 180);
-  ctx.drawImage(bmp, -w / 2, -h / 2, w, h);
+  if (crop) {
+    // Recorte central: etiqueta maior no quadro, menos fundo da caixa.
+    const cw = bmp.width * 0.84, ch = bmp.height * 0.84;
+    ctx.drawImage(bmp, (bmp.width - cw) / 2, (bmp.height - ch) / 2, cw, ch, -w / 2, -h / 2, w, h);
+  } else {
+    ctx.drawImage(bmp, -w / 2, -h / 2, w, h);
+  }
+  if (!gray) return canvas;
   const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const px = img.data;
   const hist = new Uint32Array(256);
@@ -1186,7 +1197,7 @@ function parseLabelText(text) {
     if (token) out.material = token;
   }
 
-  const mLote = flat.match(/LOTE[^0-9OIl|]{0,6}([0-9OIl|]{3,8})/);
+  const mLote = flat.match(/[LT]OTE[^0-9OIl|]{0,6}([0-9OIl|]{3,8})/);
   if (mLote) out.lote = fixDigits(mLote[1]);
 
   const dateAfter = (labelRe) => {
@@ -1196,16 +1207,33 @@ function parseLabelText(text) {
     if (Number(d) < 1 || Number(d) > 31 || Number(mo) < 1 || Number(mo) > 12) return "";
     return `${y}-${mo}-${d}`;
   };
-  out.fabricacao = dateAfter("FABRICA\\w*");
-  out.validade = dateAfter("(?:VENCIMENTO|VALIDADE)");
+  out.fabricacao = dateAfter("FABRICA\\w*") || dateAfter("FABRIC[\\s\\S]{0,24}?ACAO") || dateAfter("ACAO");
+  out.validade = dateAfter("(?:VENCIMENTO|VALIDADE)") || dateAfter("VENC[\\s\\S]{0,24}?NTO") || dateAfter("NTO");
 
   const qtyAfter = (labelRe) => {
-    const m = flat.match(new RegExp(labelRe + "[^0-9OIl|]{0,10}([0-9OIl|][0-9OIl|.,]*)"));
+    const m = flat.match(new RegExp(labelRe + "[^0-9OIl|]{0,14}([0-9OIl|][0-9OIl|., ]*[0-9OIl|])"));
     if (!m) return "";
-    return normalizeQty(m[1].replace(/[OIl|]/g, (c) => ({ O: "0", I: "1", l: "1", "|": "1" }[c])).replace(/[.,]+$/, ""));
+    return normalizeQty(m[1].replace(/\s/g, "").replace(/[OIl|]/g, (c) => ({ O: "0", I: "1", l: "1", "|": "1" }[c])).replace(/[.,]+$/, ""));
   };
-  out.quantidade = qtyAfter("[QO0I]?TDE\\s*UN\\s*PALLE?T");
-  out.caixas = qtyAfter("[QO0I]?TDE\\s*CX\\s*PALLE?T");
+  out.quantidade = qtyAfter("[QOC0I]?TDE\\s*UN(?:\\s*PALLE?T)?") || qtyAfter("UN\\s*PALLE?T");
+  out.caixas = qtyAfter("[QOC0I]?TDE\\s*CX(?:\\s*PALLE?T)?") || qtyAfter("CX\\s*PALLE?T");
+
+  if (!out.lote) {
+    const token = flat.match(/\b0[0-9OIl|]{4}\b/g)?.map(fixDigits).find((c) => c.length === 5);
+    if (token) out.lote = token;
+  }
+  if (!out.fabricacao || !out.validade) {
+    const dates = [...flat.matchAll(/([0-9OIl|]{2})\s*[.\/-]\s*([0-9OIl|]{2})\s*[.\/-]\s*([0-9OIl|]{4})/g)]
+      .map((m) => `${fixDigits(m[3])}-${fixDigits(m[2])}-${fixDigits(m[1])}`)
+      .filter((d) => Number(d.slice(5, 7)) >= 1 && Number(d.slice(5, 7)) <= 12 && Number(d.slice(8)) >= 1 && Number(d.slice(8)) <= 31)
+      .sort();
+    if (dates.length >= 2) {
+      if (!out.fabricacao) out.fabricacao = dates[0];
+      if (!out.validade) out.validade = dates[dates.length - 1];
+    } else if (dates.length === 1 && !out.validade && out.fabricacao && dates[0] !== out.fabricacao) {
+      out.validade = dates[0];
+    }
+  }
 
   const mUd = flat.match(/\bUD\b[^0-9OIl|SB]{0,6}([0-9OIl|SB]{8,12})/);
   if (mUd) out.ud = fixDigits(mUd[1]);
@@ -1217,7 +1245,7 @@ function parseLabelText(text) {
   return out;
 }
 function labelScore(p) {
-  return [p.material, p.lote, p.fabricacao, p.validade].filter(Boolean).length;
+  return [p.material, p.lote, p.fabricacao, p.validade, p.quantidade, p.caixas].filter(Boolean).length;
 }
 
 async function readLabel(file) {
@@ -1244,12 +1272,35 @@ async function readLabel(file) {
     }
 
     let best = null;
-    for (const rot of [0, 90, 270]) {
-      ocrStatus(rot === 0 ? "📷 Lendo etiqueta…" : "📷 Lendo etiqueta… (girando a foto)");
-      const { data } = await worker.recognize(labelCanvas(bmp, rot));
-      const parsed = parseLabelText(data.text);
-      if (!best || labelScore(parsed) > labelScore(best)) best = parsed;
-      if (labelScore(best) >= 4) break;
+    const merge = (parsed) => {
+      if (!best) { best = parsed; return; }
+      // Junta os campos de todas as passagens: uma lê o material, outra as datas.
+      for (const k of ["material", "lote", "fabricacao", "validade", "ud", "quantidade", "caixas"]) {
+        if (!best[k] && parsed[k]) best[k] = parsed[k];
+      }
+      if (parsed.material && lookupMaterial(parsed.material) && !lookupMaterial(best.material)) best.material = parsed.material;
+      if (parsed.lote && /^0+$/.test(best.lote.replace(/^0/, "")) && !/^0+$/.test(parsed.lote)) best.lote = parsed.lote;
+      best.faltaEnd = best.faltaEnd || parsed.faltaEnd;
+      best.materialCorrigido = best.materialCorrigido || parsed.materialCorrigido;
+    };
+    // Passagens: cinza PSM11 → cor PSM11 → cinza PSM6, nas 3 rotações,
+    // parando assim que os 6 campos principais estiverem lidos.
+    const passes = [
+      { psm: "11", gray: false, crop: true },
+      { psm: "11", gray: true, crop: true },
+      { psm: "11", gray: false, crop: false },
+      { psm: "11", gray: true, crop: false },
+      { psm: "6", gray: true, crop: true },
+    ];
+    for (const pass of passes) {
+      await worker.setParameters({ tessedit_pageseg_mode: pass.psm }).catch(() => {});
+      for (const rot of [0, 90, 270]) {
+        ocrStatus(rot === 0 ? "📷 Lendo etiqueta…" : "📷 Lendo etiqueta… (girando a foto)");
+        const { data } = await worker.recognize(labelCanvas(bmp, rot, pass.gray, pass.crop));
+        merge(parseLabelText(data.text));
+        if (labelScore(best) >= 6) break;
+      }
+      if (labelScore(best) >= 6) break;
     }
     if (udBarcode) best.ud = udBarcode; // código de barras é exato, vence o OCR
     applyLabelResult(best, file, false);
