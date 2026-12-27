@@ -7,12 +7,18 @@
   "start_url": "/Farm-Block-3D/shelf-baixo/",
   "scope": "/Farm-Block-3D/shelf-baixo/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait",
-  "background_color": "#0f2a43",
+  "background_color": "#c71a2b",
   "theme_color": "#0f2a43",
   "prefer_related_applications": false,
-  "categories": ["business", "productivity"],
+  "categories": [
+    "business",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "/Farm-Block-3D/shelf-baixo/icons/icon-192.png",
@@ -27,7 +33,7 @@
       "purpose": "any"
     },
     {
-      "src": "/Farm-Block-3D/shelf-baixo/icons/icon-512.png",
+      "src": "/Farm-Block-3D/shelf-baixo/icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
