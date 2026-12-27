@@ -111,11 +111,43 @@ input.flash{border-color:var(--orange);box-shadow:0 0 0 4px rgba(232,114,12,.35)
 .alertbanner.show{display:block}
 .alertbanner button{margin-top:10px;width:100%;min-height:50px;border:0;border-radius:12px;background:var(--red);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
 #printArea{display:none}
+/* ---------- Relatório (v2.0) ---------- */
+.rep{color:#14202e;font-size:14px;line-height:1.45}
+.rep h2{margin:0;font-size:22px;color:#0f2a43}
+.rep .rep-sub{color:#5b6b7c;font-size:13px;margin:4px 0 14px}
+.rep h3{margin:18px 0 8px;font-size:16px;color:#0f2a43}
+.rep-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
+.rep-card{border:1.5px solid #d7e0ea;border-radius:12px;padding:10px 8px;text-align:center;background:#fff}
+.rep-card b{display:block;font-size:24px;line-height:1.1}
+.rep-card span{font-size:11px;color:#5b6b7c;text-transform:uppercase;letter-spacing:.03em}
+.rep-card.crit b{color:#d92d20}.rep-card.warn b{color:#e8720c}
+.rep-chart{border:1.5px solid #d7e0ea;border-radius:12px;padding:12px 14px;background:#fff}
+.rep-bar-row{display:flex;align-items:center;gap:10px;margin:7px 0}
+.rep-bar-label{flex:0 0 128px;font-size:13px;font-weight:600}
+.rep-bar-track{flex:1;height:20px;background:#e6edf4;border-radius:6px;overflow:hidden}
+.rep-bar-fill{height:100%;border-radius:6px;min-width:0}
+.rep-bar-val{flex:0 0 86px;font-size:13px;font-weight:700;text-align:right}
+.rep-tablewrap{overflow-x:auto}
+.rep table{width:100%;border-collapse:collapse;font-size:12.5px;background:#fff}
+.rep th,.rep td{border:1px solid #b9c7d6;padding:5px 6px;text-align:left;vertical-align:top}
+.rep th{background:#0f2a43;color:#fff;font-size:11.5px;text-transform:uppercase;letter-spacing:.02em}
+.rep td.num,.rep th.num{text-align:right;white-space:nowrap}
+.rep tr.crit td{background:#fdecea}
+.rep tr.exp td{background:#fbd9d4;font-weight:600}
+.rep .rep-legend{font-size:12px;color:#5b6b7c;margin-top:8px;line-height:1.5}
+.rep .rep-foot{margin-top:18px;padding-top:10px;border-top:1.5px solid #d7e0ea;font-size:12px;color:#5b6b7c;text-align:center}
+.rep,.rep *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@page{size:A4 landscape;margin:10mm}
 @media print{
+  body{padding:0;background:#fff}
   body>*{display:none!important}
-  #printArea{display:block!important;color:#000;padding:10px}
-  #printArea table{width:100%;border-collapse:collapse;font-size:12px}
-  #printArea th,#printArea td{border:1px solid #999;padding:5px 6px;text-align:left}
+  #printArea{display:block!important;color:#000}
+  .rep{font-size:12px}
+  .rep table{font-size:10.5px}
+  .rep th{font-size:9.5px}
+  .rep thead{display:table-header-group}
+  .rep tr{break-inside:avoid}
+  .rep h3{break-after:avoid}
 }
 </style>
 </head>
@@ -130,7 +162,7 @@ input.flash{border-color:var(--orange);box-shadow:0 0 0 4px rgba(232,114,12,.35)
   </div>
   <nav class="menu" id="menu">
     <button type="button" id="mCsv">📊 Exportar planilha (CSV/Excel)</button>
-    <button type="button" id="mPrint">🖨️ Imprimir / salvar relatório</button>
+    <button type="button" id="mPrint">📊 Relatório para impressão</button>
     <button type="button" id="mBackup">💾 Fazer backup (com fotos)</button>
     <button type="button" id="mRestore">📥 Restaurar backup</button>
     <button type="button" id="mSync">🔄 Sincronizar agora</button>
@@ -172,7 +204,7 @@ input.flash{border-color:var(--orange);box-shadow:0 0 0 4px rgba(232,114,12,.35)
   </div>
 
   <section id="list"></section>
-  <p class="version">Shelf Baixo v1.9 · funciona offline · os dados ficam salvos neste aparelho</p>
+  <p class="version">Shelf Baixo v2.0 · funciona offline · os dados ficam salvos neste aparelho</p>
 </main>
 
 <button class="fab" id="addBtn" type="button">＋ Nova posição</button>
@@ -277,6 +309,17 @@ input.flash{border-color:var(--orange);box-shadow:0 0 0 4px rgba(232,114,12,.35)
       <button class="btn" id="dupBtn" type="button">⧉ Duplicar</button>
       <button class="btn danger" id="delBtn" type="button">🗑️ Excluir</button>
     </div>
+  </div>
+</div>
+
+<div class="sheet" id="reportSheet">
+  <div class="panel">
+    <div class="btnrow" style="margin-top:0">
+      <button class="btn" id="reportClose" type="button">← Voltar</button>
+      <button class="btn primary" id="reportPrint" type="button">🖨️ Imprimir / salvar PDF</button>
+    </div>
+    <div class="hint" style="margin:10px 0 14px">Confira o relatório abaixo. Na impressão sai só ele (gráfico + tabela), em folha A4 deitada — dá pra salvar em PDF na tela de impressão do aparelho.</div>
+    <div id="reportContent"></div>
   </div>
 </div>
 

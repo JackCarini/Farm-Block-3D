@@ -503,11 +503,89 @@ async function importBackup(file) {
     toast("Arquivo de backup inválido");
   }
 }
+/* ---------- Relatório para impressão (v2.0) ----------
+   Resumo + gráfico de barras (CSS, sem biblioteca, offline) + tabela.
+   Base: registros não excluídos e sem o exemplo. "Em estoque" = status
+   armazenado ou vencido; vendidos vão em seção separada no fim e fora
+   das contagens de shelf/vencimento (não estão mais no estoque). */
+const APP_VERSION = "2.0";
+function reportData() {
+  const base = records.filter((r) => !r.deleted && !r.example);
+  const estoque = base.filter((r) => normalizeStatus(r.status) !== "vendido");
+  const vendidos = base.filter((r) => normalizeStatus(r.status) === "vendido");
+  const byShelf = (x, y) => (x.shelf ?? 0) - (y.shelf ?? 0) || String(x.posicao).localeCompare(String(y.posicao), "pt-BR", { numeric: true });
+  estoque.sort(byShelf); vendidos.sort(byShelf);
+  const faixas = [
+    { label: "🔴 Shelf ≤ 25%", cor: "#d92d20", n: estoque.filter((r) => r.shelf <= 25).length },
+    { label: "🟠 Shelf 26–50%", cor: "#e8720c", n: estoque.filter((r) => r.shelf > 25 && r.shelf <= 50).length },
+    { label: "🟡 Shelf 51–75%", cor: "#e8a00c", n: estoque.filter((r) => r.shelf > 50 && r.shelf <= 75).length },
+    { label: "🟢 Shelf > 75%", cor: "#12805c", n: estoque.filter((r) => r.shelf > 75).length },
+  ];
+  const status = [
+    { label: "📦 Armazenado", cor: "#12805c", n: base.filter((r) => normalizeStatus(r.status) === "armazenado").length },
+    { label: "💰 Vendido", cor: "#1463b8", n: vendidos.length },
+    { label: "⛔ Vencido (status)", cor: "#d92d20", n: base.filter((r) => normalizeStatus(r.status) === "vencido").length },
+  ];
+  return {
+    base, estoque, vendidos, faixas, status,
+    total: estoque.length,
+    crit: estoque.filter((r) => r.shelf <= 25).length,
+    low: estoque.filter((r) => r.shelf <= 50).length,
+    vencidosData: estoque.filter((r) => daysTo(r.validade) !== null && daysTo(r.validade) < 0).length,
+    vence30: estoque.filter((r) => { const d = daysTo(r.validade); return d !== null && d >= 0 && d <= 30; }).length,
+  };
+}
+function reportBars(items, total) {
+  const max = Math.max(1, ...items.map((i) => i.n));
+  return `<div class="rep-chart">${items.map((i) => {
+    const pct = total ? Math.round((i.n / total) * 100) : 0;
+    const w = Math.round((i.n / max) * 100);
+    return `<div class="rep-bar-row"><div class="rep-bar-label">${i.label}</div><div class="rep-bar-track"><div class="rep-bar-fill" style="width:${w}%;background:${i.cor}"></div></div><div class="rep-bar-val">${i.n} (${pct}%)</div></div>`;
+  }).join("")}</div>`;
+}
+function reportTable(items) {
+  if (!items.length) return `<p class="rep-legend">Nenhum material nesta seção.</p>`;
+  const rows = items.map((r) => {
+    const d = daysTo(r.validade);
+    const cls = d !== null && d < 0 ? "exp" : (r.shelf <= 25 ? "crit" : "");
+    return `<tr class="${cls}"><td><b>${esc(r.posicao)}</b></td><td>${esc(r.material)}</td><td>${esc(r.descricao)}</td><td>${esc(r.lote)}</td><td>${fmtDate(r.fabricacao)}</td><td>${fmtDate(r.validade)}</td><td class="num"><b>${r.shelf}%</b></td><td>${esc(r.ud)}</td><td class="num">${esc(normalizeQty(r.quantidade))}</td><td class="num">${esc(normalizeQty(r.caixas))}</td><td>${esc(statusLabel(r.status))}</td></tr>`;
+  }).join("");
+  return `<div class="rep-tablewrap"><table><thead><tr><th>Posição</th><th>Material</th><th>Descrição</th><th>Lote</th><th>Fabricação</th><th>Validade</th><th class="num">Shelf</th><th>UD</th><th class="num">Qtd (un)</th><th class="num">Caixas</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function buildReportHtml() {
+  const d = reportData();
+  const card = (n, label, cls = "") => `<div class="rep-card ${cls}"><b>${n}</b><span>${label}</span></div>`;
+  return `<div class="rep">
+    <h2>Shelf Baixo — Relatório de materiais</h2>
+    <div class="rep-sub">Emitido em ${new Date().toLocaleString("pt-BR")} · ${d.total} posição(ões) em estoque${d.vendidos.length ? ` · ${d.vendidos.length} vendido(s) na seção final` : ""}</div>
+    <div class="rep-cards">
+      ${card(d.total, "Posições em estoque")}
+      ${card(d.crit, "Shelf ≤ 25%", "crit")}
+      ${card(d.low, "Shelf ≤ 50%", "warn")}
+      ${card(d.vencidosData, "Vencidos (data)", "crit")}
+      ${card(d.vence30, "Vence em 30 dias", "warn")}
+      ${card(d.status[0].n, "Armazenados")}
+      ${card(d.status[1].n, "Vendidos")}
+      ${card(d.status[2].n, "Vencidos (status)", "crit")}
+    </div>
+    <h3>Distribuição por faixa de shelf (em estoque)</h3>
+    ${reportBars(d.faixas, d.total)}
+    <h3>Posições por status</h3>
+    ${reportBars(d.status, d.base.length)}
+    <h3>Materiais em estoque — menor shelf primeiro</h3>
+    ${reportTable(d.estoque)}
+    ${d.vendidos.length ? `<h3>Materiais vendidos (fora do estoque)</h3>${reportTable(d.vendidos)}` : ""}
+    <p class="rep-legend">Legenda: linhas em vermelho claro = shelf ≤ 25%; vermelho mais forte = validade vencida. Contagens de shelf e vencimento consideram só o que está em estoque (armazenado + vencido); vendidos aparecem separados no fim. Registro de exemplo e posições excluídas não entram no relatório.</p>
+    <div class="rep-foot">Gerado pelo Shelf Baixo v${APP_VERSION} · controle de posições no porta-paletes</div>
+  </div>`;
+}
+function openReport() {
+  $("reportContent").innerHTML = buildReportHtml();
+  $("reportSheet").classList.add("open");
+  $("reportSheet").querySelector(".panel").scrollTop = 0;
+}
 function printReport() {
-  const items = visibleRecords();
-  $("printArea").innerHTML = `<h2>Shelf Baixo — posições (${new Date().toLocaleString("pt-BR")})</h2>
-    <table><thead><tr><th>Posição</th><th>Material</th><th>Lote</th><th>Validade</th><th>Shelf</th><th>UD</th><th>Qtd</th><th>Cx</th><th>Status</th></tr></thead>
-    <tbody>${items.map((r) => `<tr><td>${esc(r.posicao)}</td><td>${esc(r.material)}</td><td>${esc(r.lote)}</td><td>${fmtDate(r.validade)}</td><td>${r.shelf}%</td><td>${esc(r.ud)}</td><td>${esc(normalizeQty(r.quantidade))}</td><td>${esc(normalizeQty(r.caixas))}</td><td>${esc(statusLabel(r.status))}</td></tr>`).join("")}</tbody></table>`;
+  $("printArea").innerHTML = buildReportHtml();
   window.print();
 }
 
@@ -1148,7 +1226,9 @@ $("menuBtn").addEventListener("click", (e) => { e.stopPropagation(); $("menu").c
 document.addEventListener("click", (e) => { if (!e.target.closest("#menu")) $("menu").classList.remove("open"); });
 const menuAction = (fn) => () => { $("menu").classList.remove("open"); fn(); };
 $("mCsv").addEventListener("click", menuAction(exportCsv));
-$("mPrint").addEventListener("click", menuAction(printReport));
+$("mPrint").addEventListener("click", menuAction(openReport));
+$("reportClose").addEventListener("click", () => $("reportSheet").classList.remove("open"));
+$("reportPrint").addEventListener("click", printReport);
 $("mBackup").addEventListener("click", menuAction(exportBackup));
 $("mRestore").addEventListener("click", menuAction(() => $("restoreInput").click()));
 $("mSync").addEventListener("click", menuAction(() => syncNow(true)));
