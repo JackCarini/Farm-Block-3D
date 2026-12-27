@@ -817,13 +817,13 @@ function renderAlertBanner(critical = criticalAlertRecords()) {
 
   if (state === "denied") {
     message = `${criticalText}🔕 <b>As notificações estão bloqueadas para este app/site.</b>
-      <small>Se ele abriu no Chrome, toque no ícone de ajustes ao lado do endereço → <b>Permissões → Notificações → Permitir</b>.
+      <small>Se ele abriu no Chrome, toque no menu <b>⋮ do Chrome</b> → <b>Controles do site → Permissões → Notificações → Permitir</b>.
       Se abriu pelo ícone instalado, vá em <b>Configurações do Android → Apps → Shelf Baixo → Notificações</b> e ligue <b>Permitir notificações</b>.
       Ao voltar, o app reconhece a liberação e envia um teste.</small>`;
     buttonText = "Já liberei — verificar";
   } else if (state === "default" && alertHelpRequested()) {
     message = `${criticalText}🔔 <b>O Chrome fechou o pedido sem resposta.</b>
-      <small>Isso pode acontecer com o pedido discreto do Chrome. Toque no ícone de ajustes ao lado do endereço → <b>Permissões → Notificações → Permitir</b>.
+      <small>Isso pode acontecer com o pedido discreto do Chrome. Toque no menu <b>⋮ do Chrome</b> → <b>Controles do site → Permissões → Notificações → Permitir</b>.
       Ao voltar, o app reconhece a liberação e envia um teste. Se preferir, peça a permissão de novo abaixo e toque em <b>Permitir</b> quando o Chrome perguntar.</small>`;
     buttonText = "Pedir permissão de novo";
   } else if (state === "default") {
@@ -902,7 +902,7 @@ async function enableAlerts() {
   }
   if (state === "denied") {
     setAlertHelpRequested(true);
-    toast("Ainda está bloqueado — libere pelo ícone ao lado do endereço ou nas configurações do app");
+    toast("Ainda está bloqueado — libere em Controles do site → Permissões ou nas configurações do app");
     renderAlertBanner();
     return;
   }
