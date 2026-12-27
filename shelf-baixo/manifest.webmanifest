@@ -1,1 +1,36 @@
-{"background_color":"#0f2a43","description":"Controle de posições no porta-paletes para materiais com shelf baixo. Funciona offline, com foto da posição.","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"icons/icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"icons/icon-512.png","type":"image/png"},{"purpose":"maskable","sizes":"512x512","src":"icons/icon-512.png","type":"image/png"}],"lang":"pt-BR","name":"Shelf Baixo — Controle de Posições","orientation":"portrait","scope":".","short_name":"Shelf Baixo","start_url":".","theme_color":"#0f2a43"}
+{
+  "id": "/Farm-Block-3D/shelf-baixo/",
+  "name": "Shelf Baixo — Controle de Posições",
+  "short_name": "Shelf Baixo",
+  "description": "Controle de posições no porta-paletes para materiais com shelf baixo. Funciona offline, com foto da posição.",
+  "lang": "pt-BR",
+  "start_url": "/Farm-Block-3D/shelf-baixo/",
+  "scope": "/Farm-Block-3D/shelf-baixo/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#0f2a43",
+  "theme_color": "#0f2a43",
+  "prefer_related_applications": false,
+  "categories": ["business", "productivity"],
+  "icons": [
+    {
+      "src": "/Farm-Block-3D/shelf-baixo/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/Farm-Block-3D/shelf-baixo/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/Farm-Block-3D/shelf-baixo/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

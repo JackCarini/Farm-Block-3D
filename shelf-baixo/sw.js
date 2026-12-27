@@ -1,5 +1,5 @@
 /* Shelf Baixo — service worker: app shell em cache para uso 100% offline. */
-const CACHE = "shelf-baixo-v14";
+const CACHE = "shelf-baixo-v15";
 /* Leitor de etiqueta (Tesseract.js via CDN, baixado sob demanda na primeira
    leitura): cache próprio, sobrevive às atualizações do app para a leitura
    continuar funcionando offline. */

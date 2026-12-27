@@ -817,14 +817,14 @@ function renderAlertBanner(critical = criticalAlertRecords()) {
 
   if (state === "denied") {
     message = `${criticalText}🔕 <b>As notificações estão bloqueadas para este app/site.</b>
-      <small>Se ele abriu no Chrome, toque no menu <b>⋮ do Chrome</b> → <b>Controles do site → Permissões → Notificações → Permitir</b>.
-      Se abriu pelo ícone instalado, vá em <b>Configurações do Android → Apps → Shelf Baixo → Notificações</b> e ligue <b>Permitir notificações</b>.
+      <small>Se abriu pelo ícone instalado, vá em <b>Configurações do Android → Apps → Shelf Baixo → Notificações</b> e ligue <b>Permitir notificações</b>.
+      Se ainda está no Chrome, instale pelo menu <b>⋮ do Chrome → Instalar e criar atalho → Instalar</b>, abra pelo ícone e ative aqui.
       Ao voltar, o app reconhece a liberação e envia um teste.</small>`;
     buttonText = "Já liberei — verificar";
   } else if (state === "default" && alertHelpRequested()) {
     message = `${criticalText}🔔 <b>O Chrome fechou o pedido sem resposta.</b>
-      <small>Isso pode acontecer com o pedido discreto do Chrome. Toque no menu <b>⋮ do Chrome</b> → <b>Controles do site → Permissões → Notificações → Permitir</b>.
-      Ao voltar, o app reconhece a liberação e envia um teste. Se preferir, peça a permissão de novo abaixo e toque em <b>Permitir</b> quando o Chrome perguntar.</small>`;
+      <small>Isso pode acontecer com o pedido discreto do Chrome. Instale pelo menu <b>⋮ do Chrome → Instalar e criar atalho → Instalar</b>, abra pelo ícone instalado e ative aqui.
+      Se já está instalado, libere em <b>Configurações do Android → Apps → Shelf Baixo → Notificações</b>. Ao voltar, o app reconhece a liberação e envia um teste.</small>`;
     buttonText = "Pedir permissão de novo";
   } else if (state === "default") {
     message = critical.length
@@ -902,7 +902,7 @@ async function enableAlerts() {
   }
   if (state === "denied") {
     setAlertHelpRequested(true);
-    toast("Ainda está bloqueado — libere em Controles do site → Permissões ou nas configurações do app");
+    toast("Ainda está bloqueado — libere nas configurações do app instalado");
     renderAlertBanner();
     return;
   }
@@ -1018,18 +1018,40 @@ function netStatus() {
 }
 window.addEventListener("online", netStatus);
 window.addEventListener("offline", netStatus);
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  installPrompt = e;
-  $("installBtn").style.display = "block";
-});
-$("installBtn").addEventListener("click", async () => {
-  if (!installPrompt) return;
+function isStandaloneApp() {
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+function updateInstallUi() {
+  const installed = isStandaloneApp();
+  $("installBtn").style.display = !installed && installPrompt ? "block" : "none";
+  const item = $("mInstall");
+  if (item) item.textContent = installed ? "📲 App instalado" : "📲 Instalar app";
+}
+async function requestInstall() {
+  if (isStandaloneApp()) {
+    toast("📲 Shelf Baixo já está aberto como app instalado");
+    return;
+  }
+  if (!installPrompt) {
+    toast("O Chrome ainda não liberou a instalação — desligue “Site para computador”, atualize a página e use ⋮ do Chrome → Instalar e criar atalho → Instalar");
+    return;
+  }
   installPrompt.prompt();
   await installPrompt.userChoice;
   installPrompt = null;
-  $("installBtn").style.display = "none";
+  updateInstallUi();
+}
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  updateInstallUi();
 });
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  updateInstallUi();
+  toast("📲 Shelf Baixo instalado — abra pelo ícone para ativar os alertas");
+});
+$("installBtn").addEventListener("click", requestInstall);
 
 /* ---------- Leitura de etiqueta (código de barras + OCR) ---------- */
 /* A etiqueta traz material/lote/fabricação/vencimento/UD; a POSIÇÃO não vem
@@ -1348,12 +1370,14 @@ $("mUser").addEventListener("click", menuAction(setAppUser));
 $("mCatalog").addEventListener("click", menuAction(() => $("catalogInput").click()));
 $("catalogInput").addEventListener("change", (e) => { if (e.target.files[0]) importCatalog(e.target.files[0]); e.target.value = ""; });
 $("mAlerts").addEventListener("click", menuAction(enableAlerts));
+$("mInstall").addEventListener("click", menuAction(requestInstall));
 $("mExample").addEventListener("click", menuAction(addExample));
 $("restoreInput").addEventListener("change", (e) => { if (e.target.files[0]) importBackup(e.target.files[0]); e.target.value = ""; });
 
 /* ---------- Início ---------- */
 (async function init() {
   netStatus();
+  updateInstallUi();
   try {
     db = await openDb();
     records = await dbAll();
