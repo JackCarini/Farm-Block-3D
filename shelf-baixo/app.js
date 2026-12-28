@@ -177,6 +177,24 @@ function calcShelf(fab, val) {
   const pct = ((v - today) / (v - f)) * 100;
   return Math.max(0, Math.min(100, Math.round(pct)));
 }
+/* Sem fabricação: estima o shelf pelos dias até vencer. A vida útil total
+   vem de outro registro do mesmo material com as duas datas; sem isso,
+   usa 90 dias como base. Assim validade perto nunca mostra shelf 100%. */
+function shelfEstimate(material, val) {
+  const d = daysTo(val);
+  if (d === null) return null;
+  if (d <= 0) return 0;
+  const durations = records
+    .filter((r) => r.material && r.material === material && !r.deleted)
+    .map((r) => {
+      const f = parseDate(r.fabricacao), v = parseDate(r.validade);
+      return f && v && v > f ? Math.round((v - f) / 86400000) : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => a - b);
+  const total = durations.length ? durations[Math.floor(durations.length / 2)] : 90;
+  return Math.max(0, Math.min(100, Math.round((d / total) * 100)));
+}
 function shelfColor(s) {
   if (s <= 25) return "var(--red)";
   if (s <= 50) return "var(--orange)";
@@ -301,17 +319,22 @@ function setShelf(v, fromCalc) {
   $("fShelf").style.color = shelfColor(n);
   if (!fromCalc) updateShelfHint();
 }
+let shelfManual = false;
 function updateShelfHint() {
   const calc = calcShelf($("fFabricacao").value, $("fValidade").value);
+  const est = calc === null ? shelfEstimate($("fMaterial").value.trim(), $("fValidade").value) : null;
   const d = daysTo($("fValidade").value);
   let txt = "Informe fabricação e validade para calcular automaticamente, ou ajuste o shelf manualmente.";
   if (calc !== null) txt = `Calculado pelas datas: shelf de ${calc}%. Você pode ajustar manualmente se precisar.`;
+  else if (est !== null) txt = `Sem fabricação: shelf estimado em ${est}% pelos dias até vencer. Informe a fabricação pra cálculo exato, ou ajuste manualmente.`;
   if (d !== null) txt += d < 0 ? ` Validade vencida há ${-d} dia(s).` : ` Faltam ${d} dia(s) para vencer.`;
   $("shelfHint").textContent = txt;
 }
 function maybeAutoShelf() {
   const calc = calcShelf($("fFabricacao").value, $("fValidade").value);
-  if (calc !== null) setShelf(calc, true);
+  const est = calc === null ? shelfEstimate($("fMaterial").value.trim(), $("fValidade").value) : null;
+  if (calc !== null) { shelfManual = false; setShelf(calc, true); }
+  else if (est !== null && !shelfManual) setShelf(est, true);
   updateShelfHint();
 }
 
@@ -347,8 +370,9 @@ function openForm(id) {
   $("fCaixas").value = r?.caixas || "";
   $("fStatus").value = normalizeStatus(r?.status);
   $("fObs").value = r?.obs || "";
+  shelfManual = !!(r && r.shelfManual);
   setShelf(r ? r.shelf : 50, true);
-  updateShelfHint();
+  maybeAutoShelf();
   $("materialHint").textContent = r && lookupMaterial(r.material) ? `✓ ${lookupMaterial(r.material)}` : "";
   formPhotos.forEach((p) => URL.revokeObjectURL(p.url));
   formPhotos = (r?.photos || []).filter((p) => p.blob).map((p) => ({ id: p.id || uid(), blob: p.blob, url: URL.createObjectURL(p.blob) }));
@@ -387,6 +411,7 @@ async function saveForm() {
     fabricacao: $("fFabricacao").value,
     validade: $("fValidade").value,
     shelf: Math.max(0, Math.min(100, Math.round(Number($("fShelf").value) || 0))),
+    shelfManual,
     ud,
     quantidade: normalizeQty($("fQuantidade").value),
     caixas: normalizeQty($("fCaixas").value),
@@ -737,7 +762,8 @@ async function showSystemNotification(title, body, tag) {
 async function refreshShelfByDates() {
   let changed = false;
   for (const r of records) {
-    const calc = calcShelf(r.fabricacao, r.validade);
+    const calc = calcShelf(r.fabricacao, r.validade) ??
+      (r.shelfManual ? null : shelfEstimate(r.material, r.validade));
     if (calc !== null && calc !== r.shelf) { r.shelf = calc; changed = true; }
     if (r.shelf > ALERT_LIMIT && r.alerted25) { r.alerted25 = false; changed = true; }
   }
@@ -1372,8 +1398,8 @@ $("dupBtn").addEventListener("click", async () => {
 });
 $("fMaterial").addEventListener("input", onMaterialInput);
 $("fMaterial").addEventListener("change", onMaterialInput);
-$("fShelfRange").addEventListener("input", (e) => setShelf(e.target.value));
-$("fShelf").addEventListener("input", (e) => setShelf(e.target.value));
+$("fShelfRange").addEventListener("input", (e) => { shelfManual = true; setShelf(e.target.value); });
+$("fShelf").addEventListener("input", (e) => { shelfManual = true; setShelf(e.target.value); });
 $("fFabricacao").addEventListener("change", maybeAutoShelf);
 $("fValidade").addEventListener("change", maybeAutoShelf);
 /* Ajuste rápido da quantidade conferida no físico (botões −/+). */
